@@ -19,6 +19,11 @@ const errorHandler = (err, _req, res, _next) => {
   }
   else if (err.code === '23503') err = AppError.conflict('Operación no permitida: el registro depende de otros datos o hay datos que dependen de él');
   else if (err.code === '22P02') err = AppError.badRequest('Formato de dato inválido');
+  // Cualquier otro dato que Postgres no acepta (número demasiado grande, fecha imposible, texto con el carácter
+  // nulo \u0000…): es un dato malo del que envía, no una falla del servidor
+  else if (/^22/.test(String(err.code ?? '')) || err.code === '23502' || err.code === '23514') {
+    err = AppError.badRequest('Algún dato no es válido (número demasiado grande, fecha imposible o texto con caracteres no permitidos).');
+  }
 
   const status = err.statusCode || 500;
   if (status >= 500) console.error(err);
