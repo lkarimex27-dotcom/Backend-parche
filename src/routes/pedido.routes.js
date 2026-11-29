@@ -16,12 +16,16 @@ router.get('/mios', c.listarMios);
 router.get('/mios/eventos', c.eventosMios);
 router.patch('/:id/comprobante', validate(v.idParam, 'params'), validate(v.subirComprobante), c.subirComprobante);
 router.delete('/:id/comprobantes/:indice', validate(v.quitarComprobante, 'params'), c.quitarComprobante);
+// La imagen de un comprobante (las listas no la traen): el cliente dueño o el personal que ve pedidos
+router.get('/:id/comprobantes/:indice', validate(v.quitarComprobante, 'params'), c.imagenComprobante);
 router.post('/:id/devolucion', validate(v.idParam, 'params'), validate(v.solicitarDevolucion), c.solicitarDevolucion);
 
 // Panel
 router.get('/', authorize(M, 'VER'), c.listar);
 router.get('/:id', authorize(M, 'VER'), validate(v.idParam, 'params'), c.obtener);
 router.patch('/:id', authorize(M, 'EDITAR'), validate(v.idParam, 'params'), validate(v.actualizarPedido), c.actualizar);
+// El domiciliario (app móvil o panel): entrega y cobra. El servicio revisa que sea DOMICILIARIO
+router.post('/:id/entrega', authorize(M, 'EDITAR'), validate(v.idParam, 'params'), validate(v.entregar), c.entregar);
 router.put('/:id/productos', authorize(M, 'EDITAR'), validate(v.idParam, 'params'), validate(v.cambiarProductos), c.cambiarProductos);
 
 module.exports = router;
