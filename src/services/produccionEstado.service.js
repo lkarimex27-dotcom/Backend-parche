@@ -312,6 +312,10 @@ const cambiarEstadoPedido = async (idPedido, estado, idUsuario) => {
         const { id_usuario, ...columnas } = await cfg.columnas(fila, idUsuario);
         await Panel.crearConCliente(c, cfg, columnas, fila);
         await Pedido.actualizar(c, p.id_pedido, { produccion_autorizada: true, registros_produccion: [fila] });
+        // Un pedido hecho en el panel muestra su autorización en su fila ([9])
+        await c.query(
+          `UPDATE pedidos SET datos_panel = jsonb_set(datos_panel, '{9}', '"Autorizada"')
+            WHERE id_pedido = $1 AND datos_panel IS NOT NULL`, [p.id_pedido]);
       } else {
         for (const o of ordenes) {
           const actual = String(o.datos_panel?.[8] || 'Recibido');
@@ -324,6 +328,10 @@ const cambiarEstadoPedido = async (idPedido, estado, idUsuario) => {
     const ahoraEsta = (await c.query('SELECT estado FROM pedidos WHERE id_pedido = $1', [p.id_pedido])).rows[0]?.estado;
     if (ahoraEsta !== estado) {
       await Pedido.actualizar(c, p.id_pedido, { estado });
+      // …y en la fila del panel ([7]), si el pedido se hizo allí
+      await c.query(
+        `UPDATE pedidos SET datos_panel = jsonb_set(datos_panel, '{7}', to_jsonb($2::text))
+          WHERE id_pedido = $1 AND datos_panel IS NOT NULL`, [p.id_pedido, estado]);
       await Pedido.registrarEstado(c, p.id_pedido, estado, idUsuario);
       await require('./ventaPedido.service').reflejarEstado(c, p.id_pedido, estado);
     }

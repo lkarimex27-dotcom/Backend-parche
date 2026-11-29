@@ -148,6 +148,17 @@ describe('POST /pedidos/:id/estado (servicio)', () => {
     expect(mockEstado.consultas.some((q) => q.sql.includes('stock = stock - '))).toBe(false);
   });
 
+  it('en un pedido hecho en el panel también su fila queda «Autorizada» y con el nuevo estado', async () => {
+    await S.cambiarEstadoPedido(7, 'Confirmado', 5);
+    const fila = mockEstado.consultas.filter((q) => q.sql.includes('jsonb_set(datos_panel'));
+    expect(fila.map((q) => [q.sql.match(/'\{(\d+)\}'/)[1], q.params])).toEqual([
+      ['9', [7]],
+      ['7', [7, 'Confirmado']],
+    ]);
+    // Solo toca los pedidos que tienen fila del panel
+    expect(fila.every((q) => q.sql.includes('datos_panel IS NOT NULL'))).toBe(true);
+  });
+
   it('sin stock no se confirma ni se crea la orden', async () => {
     mockEstado.stock.pan = 1;
     await expect(S.cambiarEstadoPedido(7, 'Confirmado', 5)).rejects.toMatchObject({
