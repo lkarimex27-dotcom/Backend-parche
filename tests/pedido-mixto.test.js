@@ -49,6 +49,16 @@ describe('Pago mixto: una parte por transferencia y el resto en efectivo', () =>
     expect(Pedido.crear.mock.calls[0][1]).toMatchObject({ abono: 90000, pago_mixto: true, estado: 'Por confirmar' });
   });
 
+  it('rechaza otro comprobante si la transferencia del pedido mixto ya tiene uno', async () => {
+    Pedido.obtenerPorId.mockResolvedValue({
+      id_pedido: 30, id_cliente: 7, estado: 'Recibido', estado_pago: 'Pendiente de verificación',
+      pago_mixto: true, comprobantes: [{ imagen: 'comprobante inicial' }],
+    });
+    await expect(service.subirComprobante(30, { comprobante: 'otro comprobante', valor: 16000 }, 7))
+      .rejects.toThrow(/saldo se paga en efectivo/);
+    expect(Pedido.agregarComprobante).not.toHaveBeenCalled();
+  });
+
   it('el validador pide la transferencia con comprobante', () => {
     expect(v.crearPedido.safeParse({ ...pedido(1, 5000), pago: 'Efectivo' }).success).toBe(false);
     expect(v.crearPedido.safeParse({ ...pedido(1, 5000), comprobante: undefined }).success).toBe(false);

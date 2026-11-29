@@ -54,4 +54,7 @@ const cambiarProductos = asyncHandler(async (req, res) =>
 const solicitarDevolucion = asyncHandler(async (req, res) =>
   res.json({ ok: true, data: await service.solicitarDevolucion(req.params.id, req.body, req.user.id) }));
 
-module.exports = { listar, listarMios, eventosMios, obtener, crear, subirComprobante, quitarComprobante, solicitarDevolucion, actualizar, cambiarEstado, cambiarProductos, entregar, imagenComprobante };
+const aprobarCambio = asyncHandler(async (req, res) =>
+  res.json({ ok: true, data: await service.aprobarCambio(req.params.id, req.user.id) }));
+
+module.exports = { aprobarCambio, listar, listarMios, eventosMios, obtener, crear, subirComprobante, quitarComprobante, solicitarDevolucion, actualizar, cambiarEstado, cambiarProductos, entregar, imagenComprobante };

@@ -17,6 +17,15 @@ describe('Órdenes de producción en el servidor', () => {
     expect(R.revisarProduccion(fila({ 8: 'En cocina' }), fila({ 8: 'Finalizada' }), { viaAvanzar: true })).toBeNull();
     expect(R.revisarProduccion(fila({ 8: 'En cocina' }), fila({ 8: 'Lista' }), { viaAvanzar: true })).toMatch(/no es un estado/);
   });
+  it('bloquea los datos de producción desde Confirmado y permite avanzar el estado', () => {
+    const recibida = fila({ 1: 'Mini', 2: 1, 8: 'Recibido', 13: '[]' });
+    const confirmada = Object.assign([...recibida], { 8: 'Confirmado' });
+    const editada = Object.assign([...confirmada], { 2: 2 });
+    expect(R.revisarProduccion(recibida, Object.assign([...recibida], { 2: 2 }))).toBeNull();
+    expect(R.revisarProduccion(confirmada, editada)).toMatch(/no se pueden editar/);
+    expect(R.revisarProduccion(confirmada, Object.assign([...editada], { 8: 'En cocina' }), { viaAvanzar: true })).toMatch(/no se pueden editar/);
+    expect(R.revisarProduccion(confirmada, Object.assign([...confirmada], { 8: 'En cocina' }), { viaAvanzar: true })).toBeNull();
+  });
   it('entrar a cocina o finalizar solo por «avanzar» (con el descuento de insumos)', () => {
     expect(R.revisarProduccion(fila({ 8: 'Confirmado' }), fila({ 8: 'En cocina' }))).toMatch(/cambio de estado/);
     expect(R.revisarProduccion(fila({ 8: 'Recibido' }), fila({ 8: 'Confirmado' }))).toBeNull();
@@ -42,6 +51,12 @@ describe('Ventas, devoluciones y pedidos del panel en el servidor', () => {
     // una vieja sin total guardado: la app se lo completa al cargarla y anularla igual funciona
     const vieja = ['DEV-2', 'VTA-1', 'Ana', 'x', 'Reembolso', '2026-10-18', '[]', 9];
     expect(R.revisarDevolucion(vieja, [...vieja, 18500, 'Anulada', 'Se registró por error'])).toBeNull();
+  });
+  it('bloquea los datos del pedido con producción confirmada y permite registrar el pago', () => {
+    const pedido = fila({ 1: 'Ana', 7: 'Recibido', 8: 'Pendiente' });
+    const options = { produccionConfirmada: true };
+    expect(R.revisarPedidoPanel(pedido, Object.assign([...pedido], { 1: 'Otro' }), options)).toMatch(/no se pueden editar/);
+    expect(R.revisarPedidoPanel(pedido, Object.assign([...pedido], { 8: 'Pagado' }), options)).toBeNull();
   });
   it('pedido del panel: abono del 50% desde $150.000, estados y pago solo avanzan', () => {
     expect(R.revisarPedidoPanel(null, fila({ 3: 'Domicilio', 5: 'Contraentrega', 6: 160000 }))).toMatch(/abono del 50%/);

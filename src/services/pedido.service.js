@@ -35,12 +35,17 @@ const obtener = async (id, c, bloquear = false) => {
 };
 
 // Calcula precios con el menú de la base (el navegador solo dice qué y cuánto pide).
-// Las bebidas llegan como adición "Gaseosa <sabor> (<tamaño>)": cada una es un producto de la categoría
-// «Bebidas» y cuesta lo que vale ese producto. `gaseosas` = cuáles están agotadas (por su stock comprado).
-const cotizar = (items, catalogo, gaseosas = []) => {
+// Las bebidas se pueden pedir solas o como acompañamiento. `gaseosas` trae el stock de bebidas y adiciones.
+const cotizar = (items, catalogo, gaseosas = [], tipoEntrega) => {
   const buscar = (nombre, categorias, incluir = true) =>
     catalogo.find((p) => normalizar(p.nombre) === normalizar(nombre) && categorias.includes(p.categoria) === incluir);
   const EXTRAS = ['Adiciones', 'Salsas', 'Bebidas'];
+  const unidadesPedidas = (nombre) => {
+    const clave = normalizar(nombre);
+    return items.reduce((total, item) => total + (normalizar(item.producto) === clave ? item.cantidad : 0) +
+      item.cantidad * item.adiciones.filter((extra) => normalizar(extra.nombre) === clave)
+        .reduce((cantidad, extra) => cantidad + extra.cantidad, 0), 0);
+  };
 
   return items.map((it) => {
     // Las hamburguesas antes se llamaban solo "Sencilla", "Doble"...: un carrito viejo aún puede traer ese nombre.
@@ -50,30 +55,30 @@ const cotizar = (items, catalogo, gaseosas = []) => {
     const comprado = gaseosas.find((g) => normalizar(g.nombre) === normalizar(producto.nombre));
     if (comprado) {
       // Sola y como adición en todo el pedido
-      const pedidas = items.reduce((s, o) => s + (normalizar(o.producto) === normalizar(producto.nombre) ? o.cantidad : 0) +
-        o.cantidad * o.adiciones.filter((x) => normalizar(x.nombre) === normalizar(producto.nombre)).reduce((t, x) => t + x.cantidad, 0), 0);
+      const pedidas = unidadesPedidas(producto.nombre);
       if (comprado.agotada || (comprado.stock != null && pedidas > comprado.stock)) {
         throw AppError.badRequest(comprado.agotada || !comprado.stock
           ? `«${producto.nombre}» se agotó por ahora. Quítalo del carrito o elige otro producto.`
           : `Solo quedan ${comprado.stock} de «${producto.nombre}». Pediste ${pedidas}.`);
       }
     }
+    if (tipoEntrega === 'domicilio' && normalizar(producto.categoria) === 'hamburguesas' && it.salsas.length > 4) {
+      throw AppError.badRequest(`«${producto.nombre}» admite hasta 4 salsas en pedidos a domicilio.`);
+    }
     for (const s of it.salsas) {
       if (!buscar(s, ['Salsas'])) throw AppError.badRequest(`La salsa «${s}» no está disponible`);
     }
     const adiciones = it.adiciones.map((a) => {
-      const esGaseosa = /^Gaseosa .+ \(.+\)$/.test(a.nombre);
-      const extra = buscar(a.nombre, [esGaseosa ? 'Bebidas' : 'Adiciones']);
+      const extra = buscar(a.nombre, ['Adiciones', 'Bebidas']);
       // `gaseosas` trae también las adiciones: las dos llevan stock comprado
       const agotada = gaseosas.some((g) => g.agotada && normalizar(g.nombre) === normalizar(a.nombre));
-      if (!extra || agotada) throw AppError.badRequest(`La adición «${a.nombre}» no está disponible`);
-      return { nombre: a.nombre, cantidad: a.cantidad, precio: extra.precio };
+      if (!extra || agotada) throw AppError.badRequest(`La adición «${a.nombre}» de «${producto.nombre}» no está disponible. Quítala del carrito para continuar.`);
+      return { nombre: extra.nombre, cantidad: a.cantidad, precio: extra.precio };
     });
     // No more of each soda or addition than its stock (counting it across every line of the order)
     for (const a of adiciones) {
       const g = gaseosas.find((x) => normalizar(x.nombre) === normalizar(a.nombre));
-      const pedidas = items.reduce((s, o) => s + o.cantidad * o.adiciones
-        .filter((x) => normalizar(x.nombre) === normalizar(a.nombre)).reduce((t, x) => t + x.cantidad, 0), 0);
+      const pedidas = unidadesPedidas(a.nombre);
       if (g && g.stock != null && pedidas > g.stock)
         throw AppError.badRequest(`Solo quedan ${g.stock} de «${a.nombre}». Pediste ${pedidas}.`);
     }
@@ -111,11 +116,11 @@ const revisarStock = async (c, lineas, excluirPedido = 0) => {
 };
 
 const crear = async (d, idCliente) => {
-  const lineas = cotizar(d.items, await Pedido.catalogoActivo(), await InsumoProducto.gaseosas());
+  const tipoEntrega = d.tipo_entrega ?? 'domicilio';
+  const lineas = cotizar(d.items, await Pedido.catalogoActivo(), await InsumoProducto.gaseosas(), tipoEntrega);
   const subtotal = lineas.reduce((s, l) => s + l.subtotal, 0);
   const id = await withTransaction(async (c) => {
     await revisarStock(c, lineas);
-    const tipoEntrega = d.tipo_entrega ?? 'domicilio';
     const esDomicilio = tipoEntrega === 'domicilio';
     const { idBarrio, estimacion: estimacionInicial } = await Estimador.calcular(
       esDomicilio ? d.id_barrio ?? d.nombre_barrio : undefined,
@@ -184,9 +189,9 @@ const cambiarProductos = async (id, items, idUsuario) => {
   let pagado = 0;
   let diferencia = 0;
   await withTransaction(async (c) => {
-    const p = await obtener(id, c);
+    const p = await obtener(id, c, true);
     if (!EDITABLES.includes(p.estado) || p.estado_produccion || p.produccion_autorizada) throw AppError.conflict(PRODUCTOS_BLOQUEADOS(p.estado));
-    const lineas = cotizar(items, await Pedido.catalogoActivo(), await InsumoProducto.gaseosas());
+    const lineas = cotizar(items, await Pedido.catalogoActivo(), await InsumoProducto.gaseosas(), p.tipo_entrega);
     await revisarStock(c, lineas, p.id_pedido);
     const subtotal = lineas.reduce((s, l) => s + l.subtotal, 0);
     const total = subtotal + (Number(p.costo_domicilio_cop) || 0);
@@ -285,10 +290,13 @@ const imagenComprobante = async (id, indice, idUsuario) => {
 const MAX_COMPROBANTES = 5;
 const subirComprobante = async (id, { comprobante, referencia, valor, dudoso }, idCliente) => {
   await withTransaction(async (c) => {
-    const p = await obtener(id, c);
+    const p = await obtener(id, c, true);
     if (p.id_cliente !== idCliente) throw AppError.notFound('Pedido no encontrado');
     if (p.estado_pago === 'Pagado' || ['Cancelado', 'Entregado'].includes(p.estado))
       throw AppError.conflict('Este pedido ya no recibe comprobantes.');
+    if (p.pago_mixto && (p.estado_pago === 'Abonado' || p.comprobantes?.length || p.comprobante)) {
+      throw AppError.conflict('Este pedido ya tiene un comprobante de transferencia. El saldo se paga en efectivo.');
+    }
     if ((p.comprobantes?.length ?? 0) >= MAX_COMPROBANTES)
       throw AppError.conflict(`Ya enviaste ${MAX_COMPROBANTES} comprobantes; quita uno o escríbenos.`);
     const hash = Soporte.huella(comprobante);
@@ -382,17 +390,88 @@ const quitarComprobante = async (id, indice, idCliente) => {
 
 // El cliente pide la devolución de un pedido entregado, hasta 24 h después de hacerlo; el personal la registra en Devoluciones
 const PLAZO_DEVOLUCION_MS = 24 * 60 * 60 * 1000;
-const solicitarDevolucion = async (id, { motivo }, idCliente, ahora = Date.now()) => {
+const solicitarDevolucion = async (id, { motivo, productos, reemplazo }, idCliente, ahora = Date.now()) => {
   await withTransaction(async (c) => {
-    const p = await obtener(id, c);
+    const p = await obtener(id, c, true);
     if (p.id_cliente !== idCliente) throw AppError.notFound('Pedido no encontrado');
     if (p.devolucion) throw AppError.conflict('Ya pediste la devolución de este pedido.');
     if (p.estado !== 'Entregado') throw AppError.conflict('Puedes pedir la devolución cuando el pedido esté entregado.');
     if (ahora - new Date(p.creado_en).getTime() > PLAZO_DEVOLUCION_MS)
       throw AppError.conflict('Ya pasaron más de 24 horas desde que hiciste el pedido; no se puede pedir la devolución.');
-    await Pedido.solicitarDevolucion(c, id, motivo);
+    if (!productos?.length) throw AppError.badRequest('Selecciona al menos un producto para devolver.');
+    const elegidos = new Set();
+    const lineas = new Map(p.items.map((linea) => [Number(linea.id_pedido_detalle), linea]));
+    const seleccion = productos.map(({ id_pedido_detalle, cantidad }) => {
+      const linea = lineas.get(id_pedido_detalle);
+      if (!linea || elegidos.has(id_pedido_detalle) || !Number.isInteger(cantidad) || cantidad < 1 || cantidad > Number(linea.cantidad)) {
+        throw AppError.badRequest('Revisa los productos y las cantidades de la devolución.');
+      }
+      elegidos.add(id_pedido_detalle);
+      return { id_pedido_detalle, producto: linea.producto, cantidad, ...(linea.detalle?.nota ? { nota: linea.detalle.nota } : {}) };
+    });
+    let cambio;
+    if (reemplazo) {
+      if (p.estado_pago !== 'Pagado') throw AppError.conflict('El pedido debe estar pagado para aplicar el valor de la devolución.');
+      const [nuevo] = cotizar(
+        [{ producto: reemplazo, cantidad: 1, salsas: [], adiciones: [] }],
+        await Pedido.catalogoActivo(), await InsumoProducto.gaseosas(),
+      );
+      const credito = Math.round(seleccion.reduce((total, item) => {
+        const original = lineas.get(item.id_pedido_detalle);
+        const adiciones = (original.detalle?.adiciones || []).reduce((sum, extra) => sum + Number(extra.cantidad) * Number(extra.precio), 0);
+        return total + item.cantidad * (Number(original.precio_unitario) + adiciones);
+      }, 0) * 100) / 100;
+      const diferencia = Math.round((nuevo.subtotal - credito) * 100) / 100;
+      if (!(credito > 0 && diferencia > 0) || credito > Number(p.total)) {
+        throw AppError.badRequest('Elige un producto de mayor valor que los productos que vas a devolver.');
+      }
+      cambio = { producto: nuevo.producto, id_producto: nuevo.id_insumo_producto, precio: nuevo.subtotal, credito, diferencia };
+    }
+    if (cambio) await Pedido.solicitarDevolucion(c, id, motivo, seleccion, cambio);
+    else await Pedido.solicitarDevolucion(c, id, motivo, seleccion);
   });
+  Eventos.publicarCambioPanel('pedidos');
   return obtener(id);
 };
 
-module.exports = { listar, listarMios, obtener, imagenComprobante, crear, cambiarProductos, entregar, seguirProduccion, avisarSeguimiento, subirComprobante, quitarComprobante, solicitarDevolucion, actualizar, cotizar };
+const aprobarCambio = async (id, idUsuario) => {
+  const result = await withTransaction(async (c) => {
+    const anterior = await obtener(id, c, true);
+    const cambio = anterior.devolucion?.cambio;
+    if (!cambio || anterior.estado !== 'Entregado' || anterior.estado_pago !== 'Pagado') {
+      throw AppError.conflict('Este pedido no tiene un cambio pendiente que se pueda aprobar.');
+    }
+    if (cambio.id_pedido_nuevo) return { id: cambio.id_pedido_nuevo, cliente: anterior.id_cliente };
+
+    const codigo = VentaPedido.codigoPedido(anterior.id_pedido);
+    const registrada = await c.query(
+      `SELECT 1 FROM devoluciones d JOIN ventas v ON v.id_venta = d.id_venta
+        WHERE v.pedido_asociado = $1 AND lower(coalesce(d.datos_panel->>9, 'activa')) NOT LIKE 'anulad%' LIMIT 1`,
+      [codigo],
+    );
+    if (registrada.rowCount) throw AppError.conflict('La devolución de este pedido ya fue registrada.');
+
+    const [linea] = cotizar(
+      [{ producto: cambio.producto, cantidad: 1, salsas: [], adiciones: [] }],
+      await Pedido.catalogoActivo(), await InsumoProducto.gaseosas(),
+    );
+    if (Number(linea.id_insumo_producto) !== Number(cambio.id_producto)) throw AppError.conflict('El producto elegido ya no está disponible.');
+    await revisarStock(c, [linea]);
+    const idNuevo = await Pedido.crear(c, {
+      id_cliente: anterior.id_cliente, estado: 'Recibido', estado_pago: 'Pendiente',
+      nombre: anterior.nombre_contacto, telefono: anterior.telefono_contacto,
+      tipo_entrega: 'recoger', direccion: 'Recoger en el local', pago: 'Efectivo',
+      notas: `Cambio de ${codigo}. Producto: ${fmtPesos(cambio.precio)}. Crédito: ${fmtPesos(cambio.credito)}. Cobrar al recoger: ${fmtPesos(cambio.diferencia)}.`,
+      subtotal: cambio.diferencia, total: cambio.diferencia, costo_domicilio_cop: 0, id_barrio: null,
+    });
+    await Pedido.crearDetalle(c, idNuevo, { ...linea, precio_unitario: cambio.diferencia, subtotal: cambio.diferencia });
+    await Pedido.registrarEstado(c, idNuevo, 'Recibido', idUsuario);
+    await Pedido.registrarCambioAprobado(c, anterior.id_pedido, idNuevo);
+    return { id: idNuevo, cliente: anterior.id_cliente };
+  });
+  Eventos.publicarCambioPanel('pedidos');
+  Eventos.publicarEstadoProduccion({ idCliente: result.cliente, idPedido: result.id, estado: 'Recibido' });
+  return { id_pedido: result.id };
+};
+
+module.exports = { aprobarCambio, listar, listarMios, obtener, imagenComprobante, crear, cambiarProductos, entregar, seguirProduccion, avisarSeguimiento, subirComprobante, quitarComprobante, solicitarDevolucion, actualizar, cotizar };
