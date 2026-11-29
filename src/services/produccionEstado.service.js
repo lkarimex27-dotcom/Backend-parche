@@ -275,7 +275,11 @@ const cambiarEstadoPedido = async (idPedido, estado, idUsuario) => {
   let antes;
   const seguimientos = [];
   await withTransaction(async (c) => {
-    const p = await Pedido.obtenerPorId(idPedido, c, true);
+    // Un pedido hecho en el panel no tiene cliente con cuenta (obtenerPorId lo pide): se lee de la tabla; sus
+    // productos están en su fila del panel
+    const p = (await Pedido.obtenerPorId(idPedido, c, true)) || (await c.query(
+      `SELECT id_pedido, id_cliente, estado, estado_pago, observacion, '[]'::json AS items
+         FROM pedidos WHERE id_pedido = $1 FOR UPDATE`, [idPedido])).rows[0];
     if (!p) throw AppError.notFound('Pedido no encontrado');
     antes = p.estado;
     // El código y la fila del panel (los pedidos hechos en el panel traen ahí sus líneas)
@@ -338,8 +342,12 @@ const cambiarEstadoPedido = async (idPedido, estado, idUsuario) => {
   });
   for (const s of seguimientos) await PedidoService.avisarSeguimiento(s);
   const pedido = await Pedido.obtenerPorId(idPedido);
+  const Eventos = require('./pedidoEventos.service');
+  Eventos.publicarCambioPanel('pedidos');
+  // Correo y aviso solo a un cliente con cuenta (un pedido del panel no tiene)
+  if (!pedido) return { id_pedido: Number(idPedido), estado };
   require('./pedidoCorreos.service').avisarCambio(antes, pedido);
-  require('./pedidoEventos.service').publicarEstadoProduccion({
+  Eventos.publicarEstadoProduccion({
     idCliente: pedido.id_cliente, idPedido: pedido.id_pedido, estado: pedido.estado, estado_produccion: pedido.estado_produccion,
   });
   return pedido;

@@ -41,7 +41,8 @@ function mockResponder(sql, params) {
     return { rows: Object.entries(mockEstado.stock).filter(([k]) => nombres.includes(k)).map(([clave, stock]) => ({ clave, stock })) };
   }
   if (sql.includes('MAX(substring(numero_orden')) return { rows: [{ codigo: 43, prioridad: 43, salida: 7 }] };
-  if (sql.includes('SELECT codigo, datos_panel FROM pedidos')) return { rows: [{ codigo: null, datos_panel: null }] };
+  if (sql.includes('SELECT codigo, datos_panel FROM pedidos')) return { rows: [mockEstado.filaPanel || { codigo: null, datos_panel: null }] };
+  if (sql.includes("'[]'::json AS items")) return { rows: mockEstado.pedidoPanel ? [mockEstado.pedidoPanel] : [] };
   if (sql.includes('FROM ordenes_produccion') && sql.includes('datos_panel->>15')) return { rows: mockEstado.ordenes };
   if (sql.includes('SELECT estado FROM pedidos')) return { rows: [{ estado: mockEstado.pedido.estado }] };
   if (sql.includes('stock = stock - ')) return { rowCount: 1, rows: [{ stock: 1 }] };
@@ -157,6 +158,21 @@ describe('POST /pedidos/:id/estado (servicio)', () => {
     ]);
     // Solo toca los pedidos que tienen fila del panel
     expect(fila.every((q) => q.sql.includes('datos_panel IS NOT NULL'))).toBe(true);
+  });
+
+  it('un pedido hecho en el panel (sin cliente con cuenta) también se confirma, con las líneas de su fila', async () => {
+    Pedido.obtenerPorId.mockResolvedValue(null);
+    mockEstado.pedidoPanel = { id_pedido: 1041, id_cliente: null, estado: 'Recibido', estado_pago: 'Pagado', observacion: 'Mesa 3', items: [] };
+    const lineas = [{ id: 'l0', product: 'Hamburguesa Mini', category: 'Hamburguesas', quantity: 1, unitPrice: 13000, note: 'Sin carne' }];
+    mockEstado.filaPanel = { codigo: 'PED-1041', datos_panel: ['PED-1041', 'Cliente mostrador', '', 'Local', 'Efectivo', 'Anticipado', 13000, 'Recibido', 'Pagado', 'Pendiente de confirmar', JSON.stringify(lineas)] };
+    mockEstado.pedido.estado = 'Recibido';
+    const r = await S.cambiarEstadoPedido(1041, 'Confirmado', 5);
+    const fila = Panel.crearConCliente.mock.calls[0][3];
+    expect(fila[15]).toBe('PED-1041');
+    expect(JSON.parse(fila[13])).toEqual([{ id: 'l0', name: 'Hamburguesa Mini', quantity: 1, category: 'Hamburguesas', note: 'Sin carne' }]);
+    expect(r).toEqual({ id_pedido: 1041, estado: 'Confirmado' });
+    delete mockEstado.pedidoPanel; delete mockEstado.filaPanel;
+    Pedido.obtenerPorId.mockImplementation(async () => mockEstado.pedido);
   });
 
   it('sin stock no se confirma ni se crea la orden', async () => {
