@@ -301,6 +301,16 @@ const cambiarEstadoPedido = async (idPedido, estado, idUsuario) => {
         if (estado !== 'Confirmado') throw AppError.conflict('Primero pasa el pedido a «Confirmado»: ahí se crea su orden de producción.');
         const lineas = lineasDePedido(p, codigo);
         if (!lineas.length) throw AppError.conflict('Este pedido no tiene productos para enviar a producción.');
+        // Los productos de la tienda no traen su categoría: la orden la muestra, como las que arma el panel
+        const sinCategoria = [...new Set(lineas.filter((l) => !l.category).map((l) => clave(l.name)))];
+        if (sinCategoria.length) {
+          const { rows } = await c.query(
+            `SELECT lower(trim(ip.nombre)) AS clave, cat.nombre_categoria AS categoria
+               FROM insumos_productos ip JOIN categorias cat ON cat.id_categoria = ip.id_categoria
+              WHERE lower(trim(ip.nombre)) = ANY($1::text[])`, [sinCategoria]);
+          const categoria = new Map(rows.map((r) => [r.clave, r.categoria]));
+          for (const l of lineas) if (!l.category) l.category = categoria.get(clave(l.name)) || '';
+        }
         const t = ahora();
         const sig = await siguientes(c);
         const fila = [

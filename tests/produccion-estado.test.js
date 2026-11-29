@@ -31,6 +31,7 @@ function mockResponder(sql, params) {
   mockEstado.consultas.push({ sql, params });
   const nombres = params[0] || [];
   if (sql.includes('fichas_tecnicas')) return { rows: mockEstado.recetas.filter((r) => nombres.includes(r.producto)) };
+  if (sql.includes('AS categoria')) return { rows: [{ clave: 'hamburguesa mini', categoria: 'Hamburguesas' }].filter((r) => nombres.includes(r.clave)) };
   if (sql.includes('detalle_compras')) return { rows: mockEstado.comprados.filter((c) => nombres.includes(c)).map((clave) => ({ clave })) };
   if (sql.includes("tipo = 'INSUMO' AND tiene_ficha_tecnica") && sql.trim().startsWith('SELECT')) {
     return { rows: mockEstado.articulos.filter((a) => nombres.includes(a.clave) && a.tipo === 'INSUMO' && a.tiene_ficha_tecnica)
@@ -138,7 +139,7 @@ describe('POST /pedidos/:id/estado (servicio)', () => {
     expect(fila[15]).toBe('PED-0007');
     expect(fila[16]).toBe('Timbre dañado');
     expect(JSON.parse(fila[13])).toEqual([
-      { id: 'PED-0007-line-0', name: 'Hamburguesa Mini', quantity: 2, category: '', sauces: ['Salsa de la casa'], note: 'Sin carne · bien asada' },
+      { id: 'PED-0007-line-0', name: 'Hamburguesa Mini', quantity: 2, category: 'Hamburguesas', sauces: ['Salsa de la casa'], note: 'Sin carne · bien asada' },
       { id: 'PED-0007-line-0-addition-0', name: 'Queso extra', quantity: 2, category: 'Adiciones', parentId: 'PED-0007-line-0' },
     ]);
     expect(Pedido.actualizar).toHaveBeenCalledWith(expect.anything(), 7, { produccion_autorizada: true, registros_produccion: [fila] });
