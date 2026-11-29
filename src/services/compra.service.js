@@ -24,7 +24,7 @@ const moverStock = async (c, detalles, signo) => {
 
 const preparar = async (d) => {
   if (!(await Proveedor.obtenerPorId(d.id_proveedor))) throw AppError.badRequest('El proveedor no existe');
-  return { ...d, subtotal: d.items.reduce((s, it) => s + it.cantidad * it.costo_unitario, 0), iva: d.iva ?? 0 };
+  return { ...d, subtotal: d.items.reduce((s, it) => s + (it.subtotal_empaque ?? it.cantidad * it.costo_unitario), 0), iva: d.iva ?? 0 };
 };
 
 const guardarDetalles = async (c, idCompra, items, sumarStock) => {

@@ -772,7 +772,8 @@ ALTER TABLE fichas_tecnicas ADD COLUMN IF NOT EXISTS numero_version INT NOT NULL
 ALTER TABLE fichas_tecnicas ADD COLUMN IF NOT EXISTS estado VARCHAR(20) NOT NULL DEFAULT 'ACTIVA';
 -- Auditoría de compras: motivo obligatorio al anular y cómo vino cada insumo (caja, paquete, bulto)
 ALTER TABLE compras ADD COLUMN IF NOT EXISTS motivo_anulacion TEXT;
-ALTER TABLE detalle_compras ADD COLUMN IF NOT EXISTS empaque VARCHAR(80);
+ALTER TABLE detalle_compras ADD COLUMN IF NOT EXISTS empaque TEXT;
+ALTER TABLE detalle_compras ALTER COLUMN empaque TYPE TEXT;
 -- Salsa de la casa: porción que sale del stock por cada una que se sirve (en la medida del insumo)
 ALTER TABLE insumos_productos ADD COLUMN IF NOT EXISTS porcion DECIMAL(12,3);
 -- Pedidos de $150.000 o más: abono del 50% por adelantado (el saldo se paga al recibir)

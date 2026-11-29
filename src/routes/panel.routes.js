@@ -46,7 +46,21 @@ module.exports = (cfg) => {
     }
     const rechazo = (await cfg.rechazarAlCrear?.(fila)) || cfg.revisar?.(null, fila);
     if (rechazo) throw AppError.conflict(rechazo);
-    const id = await Panel.crear(cfg, await cfg.columnas(fila, req.user.id), fila);
+    const columnas = await cfg.columnas(fila, req.user.id);
+    const id = cfg.tabla === 'devoluciones' && columnas.id_venta
+      ? await withTransaction(async (client) => {
+          const { rows: [pedido] } = await client.query(
+            `SELECT p.devolucion FROM pedidos p JOIN ventas v ON v.id_venta = $1
+              WHERE v.pedido_asociado = COALESCE(p.codigo, 'PED-' || lpad(p.id_pedido::text, GREATEST(4, length(p.id_pedido::text)), '0'))
+              FOR UPDATE OF p`,
+            [columnas.id_venta],
+          );
+          if (pedido?.devolucion?.cambio?.id_pedido_nuevo) {
+            throw AppError.conflict('Esta devolución ya se usó como crédito para un cambio.');
+          }
+          return Panel.crearConCliente(client, cfg, columnas, fila);
+        })
+      : await Panel.crear(cfg, columnas, fila);
     res.status(201).json({ ok: true, data: { id, datos_panel: fila } });
   }));
 
@@ -54,7 +68,7 @@ module.exports = (cfg) => {
     asyncHandler(async (req, res) => {
       const fila = req.body.datos_panel;
       // Reglas del negocio también aquí (no solo en la app): estados que solo avanzan, anulaciones con motivo...
-      if (cfg.revisar && cfg.tabla !== 'pedidos') {
+      if (cfg.revisar && cfg.tabla !== 'pedidos' && cfg.modulo !== 'ORDENES_PRODUCCION') {
         const anterior = await Panel.datos(cfg, req.params.id);
         if (!anterior) throw AppError.notFound('Registro no encontrado');
         soloOrdenDePedido(req, anterior);
@@ -66,6 +80,11 @@ module.exports = (cfg) => {
       let pedidoActualizado = null;
       if (cfg.modulo === 'ORDENES_PRODUCCION') {
         pedidoActualizado = await withTransaction(async (client) => {
+          const anterior = await Panel.datos(cfg, req.params.id, client, true);
+          if (!anterior) throw AppError.notFound('Registro no encontrado');
+          soloOrdenDePedido(req, anterior);
+          const rechazo = cfg.revisar(anterior, fila);
+          if (rechazo) throw AppError.conflict(rechazo);
           if (!(await Panel.actualizarConCliente(client, cfg, req.params.id, columnas, fila))) {
             throw AppError.notFound('Registro no encontrado');
           }
@@ -75,7 +94,14 @@ module.exports = (cfg) => {
         await withTransaction(async (client) => {
           const anterior = await Panel.datos(cfg, req.params.id, client, true);
           if (!anterior) throw AppError.notFound('Registro no encontrado');
-          const rechazo = cfg.revisar(anterior, fila, { domiciliario: await Permiso.tieneRol(req.user.id, 'DOMICILIARIO') });
+          const produccion = await client.query(
+            "SELECT 1 FROM ordenes_produccion WHERE datos_panel->>15 = $1 AND estado <> 'Recibido' LIMIT 1",
+            [String(anterior[0] ?? '')],
+          );
+          const rechazo = cfg.revisar(anterior, fila, {
+            domiciliario: await Permiso.tieneRol(req.user.id, 'DOMICILIARIO'),
+            produccionConfirmada: produccion.rowCount > 0,
+          });
           if (rechazo) throw AppError.conflict(rechazo);
           if (!(await Panel.actualizarConCliente(client, cfg, req.params.id, columnas, fila))) {
             throw AppError.notFound('Registro no encontrado');

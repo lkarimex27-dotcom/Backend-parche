@@ -41,8 +41,6 @@ const crearPedido = z.object({
   items,
 }).refine((d) => d.tipo_entrega !== 'domicilio' || d.id_barrio !== undefined || d.nombre_barrio !== undefined, {
   message: 'Selecciona un barrio válido',
-}).refine((d) => !d.comprobante || d.valor_pago, {
-  message: 'Escribe el valor que transferiste',
 }).refine((d) => !d.pago_mixto || (d.pago !== 'Efectivo' && d.comprobante), {
   message: 'El pago mixto necesita la transferencia con su comprobante',
 });
@@ -69,7 +67,14 @@ const actualizarPedido = z
   .partial()
   .refine((o) => Object.keys(o).length > 0, { message: 'Envía al menos un campo' });
 
-const solicitarDevolucion = z.object({ motivo: texto(300).min(10, 'Cuéntanos qué pasó (mínimo 10 caracteres).') });
+const solicitarDevolucion = z.object({
+  motivo: texto(300).min(10, 'Cuéntanos qué pasó (mínimo 10 caracteres).'),
+  reemplazo: texto(150).min(1).optional(),
+  productos: z.array(z.object({
+    id_pedido_detalle: z.number().int().positive(),
+    cantidad: z.number().int().positive().max(999),
+  })).min(1, 'Selecciona al menos un producto para devolver.'),
+});
 
 const cambiarProductos = z.object({ items });
 // El domiciliario: cuánto efectivo recibió o la foto del comprobante

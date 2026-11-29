@@ -21,6 +21,7 @@ router.get('/:id/comprobantes/:indice', validate(v.quitarComprobante, 'params'),
 router.post('/:id/devolucion', validate(v.idParam, 'params'), validate(v.solicitarDevolucion), c.solicitarDevolucion);
 
 // Panel
+router.post('/:id/devolucion/aprobar-cambio', authorize(M, 'EDITAR'), authorize('DEVOLUCIONES', 'CREAR'), validate(v.idParam, 'params'), c.aprobarCambio);
 router.get('/', authorize(M, 'VER'), c.listar);
 router.get('/:id', authorize(M, 'VER'), validate(v.idParam, 'params'), c.obtener);
 router.patch('/:id', authorize(M, 'EDITAR'), validate(v.idParam, 'params'), validate(v.actualizarPedido), c.actualizar);

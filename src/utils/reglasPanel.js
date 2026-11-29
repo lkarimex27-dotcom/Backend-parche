@@ -26,6 +26,9 @@ const revisarProduccion = (anterior, nueva, { viaAvanzar = false } = {}) => {
   const a = estadoProduccion(anterior[8]);
   if (/^PED-/i.test(texto(anterior[15])) && b !== PNC && texto(anterior[13]) !== texto(nueva[13]))
     return 'Los productos de la orden de un pedido no se cambian: el pedido ya está confirmado.';
+  if (a !== 'Recibido' && [0, 1, 2, 3, 4, 13, 15, 16].some((i) => texto(anterior[i]) !== texto(nueva[i]))) {
+    return `La orden ya está «${a}»; los datos de la orden no se pueden editar.`;
+  }
   if (a === b) return null;
   if (a === PNC || a === 'Entregado') {
     return b === PNC && a === 'Entregado' ? null : `La orden ya está «${a}»; no cambia de estado.`;
@@ -70,7 +73,7 @@ const PRODUCTOS_BLOQUEADOS = (estado) => `El pedido ya está «${estado}»: sus 
 const cobraDomiciliario = ({ tipo, metodo, mixto }) => /^domicilio$/i.test(texto(tipo)) && (texto(metodo) === 'Efectivo' || !!mixto);
 const COBRO_DOMICILIARIO = 'Este pedido se paga al recibirlo: lo marca «Pagado» el domiciliario cuando lo entrega. Si el cliente ya pagó en el local, márcalo «Pagó en el local».';
 
-const revisarPedidoPanel = (anterior, nueva, { domiciliario = false } = {}) => {
+const revisarPedidoPanel = (anterior, nueva, { domiciliario = false, produccionConfirmada = false } = {}) => {
   // [15] «Sí» = el cliente pagó en el local
   if (texto(nueva[8]) === 'Pagado' && texto(anterior?.[8]) !== 'Pagado' && !domiciliario && texto(nueva[15]) !== 'Sí' &&
       cobraDomiciliario({ tipo: nueva[3], metodo: nueva[4], mixto: texto(nueva[5]) === 'Mixto' })) return COBRO_DOMICILIARIO;
@@ -85,9 +88,11 @@ const revisarPedidoPanel = (anterior, nueva, { domiciliario = false } = {}) => {
   }
   const a = texto(anterior[7]) || 'Recibido';
   const b = texto(nueva[7]) || 'Recibido';
-  // [2] productos (texto), [6] total, [10] líneas: no cambian una vez confirmado o enviado a producción
-  const editable = EDITABLES.includes(a) && !['Autorizada', 'Enviada a producción'].includes(texto(anterior[9]));
-  if (!editable && [2, 6, 10].some((i) => texto(anterior[i]) !== texto(nueva[i]))) return PRODUCTOS_BLOQUEADOS(a);
+  // Payment and status updates remain valid after the order details have been locked.
+  const editable = !produccionConfirmada && EDITABLES.includes(a) && !['Autorizada', 'Enviada a producción'].includes(texto(anterior[9]));
+  if (!editable && [0, 1, 2, 3, 4, 5, 6, 10, 12, 13].some((i) => texto(anterior[i]) !== texto(nueva[i]))) {
+    return 'El pedido ya está confirmado o en producción y sus datos no se pueden editar.';
+  }
   if (a !== b) {
     if (['Entregado', 'Cancelado'].includes(a)) return `El pedido ya está «${a}»; no cambia de estado.`;
     if (b !== 'Cancelado' && FLUJO_PEDIDO.indexOf(b) < FLUJO_PEDIDO.indexOf(a)) return `El pedido no puede volver de «${a}» a «${b}».`;

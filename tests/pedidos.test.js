@@ -12,6 +12,20 @@ describe('cotizar (precios del pedido calculados en el servidor)', () => {
   const pedirGaseosa = (nombre, gaseosas = []) =>
     cotizar([{ producto: 'Mini', cantidad: 1, salsas: [], adiciones: [{ nombre, cantidad: 1 }] }], CATALOGO, gaseosas);
 
+  it('limita a cuatro salsas solo las hamburguesas a domicilio', () => {
+    const salsas = ['BBQ', 'Ajo', 'Tomate', 'Mostaza', 'Mayonesa'];
+    const catalogo = [...CATALOGO, { nombre: 'Gran Perro', categoria: 'Perros Calientes', precio: 15000 },
+      ...salsas.map((nombre) => ({ nombre, categoria: 'Salsas', precio: 0 }))];
+    const linea = { producto: 'Mini', cantidad: 1, salsas, adiciones: [] };
+
+    expect(() => cotizar([linea], catalogo, [], 'domicilio')).toThrow('admite hasta 4 salsas');
+    expect(() => cotizar([{ ...linea, salsas: salsas.slice(0, 4) }], catalogo, [], 'domicilio')).not.toThrow();
+    expect(() => cotizar([{ ...linea, producto: 'Gran Perro' }], catalogo, [], 'domicilio')).not.toThrow();
+    for (const tipo of ['recoger', 'local']) {
+      expect(() => cotizar([linea], catalogo, [], tipo)).not.toThrow();
+    }
+  });
+
   it('una gaseosa se cobra al precio de su producto', () => {
     expect(pedirGaseosa('Gaseosa Coca-Cola (Personal)')[0].detalle.adiciones[0].precio).toBe(3000);
   });

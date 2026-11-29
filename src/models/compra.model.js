@@ -41,8 +41,8 @@ const borrarDetalles = (c, id) => c.query('DELETE FROM detalle_compras WHERE id_
 const crearDetalle = (c, idCompra, it) =>
   c.query(
     `INSERT INTO detalle_compras (id_compra, id_insumo_producto, medida, cantidad, costo_unitario, subtotal, empaque)
-     SELECT $1, $2, medida, $3::numeric, $4::numeric, $3::numeric * $4::numeric, $5 FROM insumos_productos WHERE id_insumo_producto = $2`,
-    [idCompra, it.id_insumo_producto, it.cantidad, it.costo_unitario, it.empaque || null]
+     SELECT $1, $2, medida, $3::numeric, $4::numeric, COALESCE($6::numeric, $3::numeric * $4::numeric), $5 FROM insumos_productos WHERE id_insumo_producto = $2`,
+    [idCompra, it.id_insumo_producto, it.cantidad, it.costo_unitario, it.empaque || null, it.subtotal_empaque ?? null]
   );
 
 // Estados de las compras a ese proveedor en esa fecha (una pérdida guarda su compra como texto, no por id)

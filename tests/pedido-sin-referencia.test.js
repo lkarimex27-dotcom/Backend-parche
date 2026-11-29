@@ -1,6 +1,6 @@
 const v = require('../src/validators/pedido.validator');
 
-// El cliente ya no escribe la referencia del banco: basta la imagen y el valor transferido
+// El cliente ya no escribe la referencia del banco: al crear el pedido basta la imagen del comprobante
 describe('Comprobante sin número de referencia', () => {
   const pedido = {
     nombre: 'Cliente', telefono: '3000000000', direccion: 'Calle 1', tipo_entrega: 'recoger', pago: 'Nequi',
@@ -11,10 +11,8 @@ describe('Comprobante sin número de referencia', () => {
     expect(v.crearPedido.safeParse({ ...pedido, valor_pago: 13000 }).success).toBe(true);
   });
 
-  it('sin el valor pide escribirlo', () => {
-    const r = v.crearPedido.safeParse(pedido);
-    expect(r.success).toBe(false);
-    expect(r.error.issues[0].message).toBe('Escribe el valor que transferiste');
+  it('acepta el comprobante al crear el pedido aunque no se declare el valor', () => {
+    expect(v.crearPedido.parse(pedido).valor_pago).toBeUndefined();
   });
 
   it('un comprobante nuevo pasa sin referencia', () => {

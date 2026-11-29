@@ -28,7 +28,7 @@ const seleccionar = (comprobantes) => `
          p.total::float AS total, p.abono::float AS abono, p.pago_mixto, p.creado_en, p.devolucion,
          b.nombre AS barrio,
          COALESCE((SELECT json_agg(json_build_object(
-                     'producto', i.nombre, 'cantidad', d.cantidad::float, 'precio_unitario', d.precio_unitario::float,
+                     'id_pedido_detalle', d.id_pedido_detalle, 'producto', i.nombre, 'cantidad', d.cantidad::float, 'precio_unitario', d.precio_unitario::float,
                      'detalle', d.observacion::json) ORDER BY d.id_pedido_detalle)
                      FROM pedido_detalle d JOIN insumos_productos i ON i.id_insumo_producto = d.id_insumo_producto
                     WHERE d.id_pedido = p.id_pedido), '[]'::json) AS items,
@@ -169,11 +169,17 @@ const crearOrdenProduccion = async (c, idPedido, items, observacion) => {
   );
 };
 
-const solicitarDevolucion = (c, id, motivo) =>
+const solicitarDevolucion = (c, id, motivo, productos, cambio) =>
   c.query(
-    `UPDATE pedidos SET devolucion = jsonb_build_object('motivo', $2::text, 'solicitada_en', now())
+    `UPDATE pedidos SET devolucion = jsonb_build_object('motivo', $2::text, 'solicitada_en', now(), 'productos', $3::jsonb) || CASE WHEN $4::jsonb IS NULL THEN '{}'::jsonb ELSE jsonb_build_object('cambio', $4::jsonb) END
       WHERE id_pedido = $1 AND devolucion IS NULL`,
-    [id, motivo]
+    [id, motivo, JSON.stringify(productos), cambio ? JSON.stringify(cambio) : null]
+  );
+
+const registrarCambioAprobado = (c, id, idNuevo) =>
+  c.query(
+    "UPDATE pedidos SET devolucion = jsonb_set(devolucion, '{cambio,id_pedido_nuevo}', to_jsonb($2::bigint)) WHERE id_pedido = $1",
+    [id, idNuevo],
   );
 
 const registrarEstado = (c, idPedido, estado, idUsuario) =>
@@ -356,6 +362,6 @@ const soportesDeOtros = async (c, idPedido) =>
 
 module.exports = {
   agregarComprobante, quitarComprobante, soportesDeOtros,
-  listar, listarDeCliente, obtenerPorId, imagenComprobante, catalogoActivo, crear, crearDetalle, paraEntrega, marcarEntregado, entregarOrdenProduccion, reemplazarDetalle, bloquearStock, insumosParaPreparar, crearOrdenProduccion, registrarEstado, solicitarDevolucion,
+  listar, listarDeCliente, obtenerPorId, imagenComprobante, catalogoActivo, crear, crearDetalle, paraEntrega, marcarEntregado, entregarOrdenProduccion, registrarCambioAprobado, reemplazarDetalle, bloquearStock, insumosParaPreparar, crearOrdenProduccion, registrarEstado, solicitarDevolucion,
   actualizarEstadoProduccion, actualizar, colaCocina, estadisticasDesplazamiento,
 };
