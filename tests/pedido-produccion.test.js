@@ -2,9 +2,12 @@ jest.mock('../config/db', () => ({
   query: jest.fn(),
   withTransaction: jest.fn((callback) => callback({})),
 }));
+// La orden guardada antes del cambio: la misma fila, todavía «Recibido»
 jest.mock('../src/models/panel.model', () => ({
   actualizarConCliente: jest.fn(async () => true),
+  datos: jest.fn(async () => mockAnterior),
 }));
+let mockAnterior = null;
 jest.mock('../src/models/pedido.model', () => ({
   actualizarEstadoProduccion: jest.fn(async (_client, idPedido, estadoProduccion) => ({
     id_pedido: idPedido,
@@ -40,15 +43,22 @@ const cfg = {
   modulo: 'ORDENES_PRODUCCION',
   id: 'id_orden_produccion',
   columnas: (fila) => ({ numero_orden: fila[0], estado: fila[8] }),
+  // Las mismas reglas que la configuración real (config/panel.modulos.js)
+  revisar: (anterior, nueva) => require('../src/utils/reglasPanel').revisarProduccion(anterior, nueva),
 };
 const app = express();
 app.use(express.json());
 app.use('/ordenes-produccion', panelRoutes(cfg));
 
 describe('Cambios de estado de producción para pedidos de clientes', () => {
-  beforeEach(() => jest.clearAllMocks());
+  beforeEach(() => {
+    jest.clearAllMocks();
+    Panel.datos.mockImplementation(async () => mockAnterior);
+  });
+  const recibida = (codigo) => [codigo, '', '', 1, '2026-11-03', '', '', '', 'Recibido'];
 
   it('actualiza el estado del pedido vinculado y publica el evento al cliente', async () => {
+    mockAnterior = recibida('PED-0030');
     const response = await request(app)
       .put('/ordenes-produccion/12')
       .send({ datos_panel: ['PED-0030', '', '', 1, '2026-11-03', '', '', '', 'Confirmado'] });
@@ -74,6 +84,7 @@ describe('Cambios de estado de producción para pedidos de clientes', () => {
   });
 
   it('no envía evento si el código no corresponde a un pedido de cliente', async () => {
+    mockAnterior = recibida('OP-0030');
     const response = await request(app)
       .put('/ordenes-produccion/12')
       .send({ datos_panel: ['OP-0030', '', '', 1, '2026-11-03', '', '', '', 'Confirmado'] });

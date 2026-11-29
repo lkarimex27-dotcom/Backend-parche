@@ -24,14 +24,16 @@ const fila = (cambios) => {
 describe('Los productos de un pedido solo cambian mientras está «Recibido»', () => {
   it('pedido del panel: recibido sí; confirmado o enviado a producción no', () => {
     expect(R.revisarPedidoPanel(fila({}), fila({ 2: '2 Mini', 6: 26000 }))).toBeNull();
-    expect(R.revisarPedidoPanel(fila({ 7: 'Confirmado' }), fila({ 7: 'Confirmado', 6: 26000 }))).toMatch(/ya está «Confirmado»: sus productos no se pueden cambiar/);
-    expect(R.revisarPedidoPanel(fila({ 9: 'Enviada a producción' }), fila({ 9: 'Enviada a producción', 10: '[1]' }))).toMatch(/no se pueden cambiar/);
+    expect(R.revisarPedidoPanel(fila({ 7: 'Confirmado' }), fila({ 7: 'Confirmado', 6: 26000 }))).toMatch(/ya está confirmado o en producción y sus datos no se pueden editar/);
+    expect(R.revisarPedidoPanel(fila({ 9: 'Enviada a producción' }), fila({ 9: 'Enviada a producción', 10: '[1]' }))).toMatch(/no se pueden editar/);
   });
 
-  it('la orden de producción de un pedido no cambia sus productos; una hecha a mano sí', () => {
+  it('la orden de producción de un pedido no cambia sus productos; una hecha a mano solo mientras está «Recibido»', () => {
     const op = (estado, productos, pedido = 'PED-0050') => { const f = Array(17).fill(''); f[8] = estado; f[13] = productos; f[15] = pedido; return f; };
     expect(R.revisarProduccion(op('Confirmado', '[a]'), op('Confirmado', '[a,b]'))).toMatch(/no se cambian/);
-    expect(R.revisarProduccion(op('Confirmado', '[a]', ''), op('Confirmado', '[a,b]', ''))).toBeNull();
+    expect(R.revisarProduccion(op('Recibido', '[a]', ''), op('Recibido', '[a,b]', ''))).toBeNull();
+    // Confirmada ya no se edita (solo avanza de estado)
+    expect(R.revisarProduccion(op('Confirmado', '[a]', ''), op('Confirmado', '[a,b]', ''))).toMatch(/los datos de la orden no se pueden editar/);
   });
 });
 
