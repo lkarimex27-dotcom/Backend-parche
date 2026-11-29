@@ -43,6 +43,19 @@ describe('cotizar (precios del pedido calculados en el servidor)', () => {
     expect(() => sola(6, [{ nombre: 'Gaseosa Coca-Cola (Personal)', agotada: false, stock: 5 }])).toThrow('Solo quedan 5');
   });
 
+  it('cotiza cualquier bebida del catálogo como acompañamiento y comparte stock con la bebida suelta', () => {
+    const bebidas = ['Jugo Hit', 'Gaseosa Flexi', 'Mr. Tea'].map((nombre, i) => ({
+      nombre, id_insumo_producto: 10 + i, precio: 4000 + i * 1000, categoria: 'Bebidas',
+    }));
+    const catalogo = [...CATALOGO, ...bebidas];
+    const comida = { producto: 'Mini', cantidad: 2, salsas: [], adiciones: bebidas.map(({ nombre }) => ({ nombre, cantidad: 1 })) };
+    const bebidaSuelta = { producto: 'Mr. Tea', cantidad: 1, salsas: [], adiciones: [] };
+
+    expect(cotizar([comida], catalogo)[0].subtotal).toBe(56000);
+    const stock = [{ nombre: 'Mr. Tea', stock: 2, agotada: false }];
+    expect(() => cotizar([comida, bebidaSuelta], catalogo, stock)).toThrow('Solo quedan 2');
+  });
+
   it('suma producto, adiciones y bebidas con los precios de la base', () => {
     const [linea] = cotizar(
       [{ producto: 'mini', cantidad: 2, salsas: ['Tartara'], adiciones: [

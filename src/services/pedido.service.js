@@ -35,12 +35,17 @@ const obtener = async (id, c, bloquear = false) => {
 };
 
 // Calcula precios con el menú de la base (el navegador solo dice qué y cuánto pide).
-// Las bebidas llegan como adición "Gaseosa <sabor> (<tamaño>)": cada una es un producto de la categoría
-// «Bebidas» y cuesta lo que vale ese producto. `gaseosas` = cuáles están agotadas (por su stock comprado).
+// Las bebidas se pueden pedir solas o como acompañamiento. `gaseosas` trae el stock de bebidas y adiciones.
 const cotizar = (items, catalogo, gaseosas = []) => {
   const buscar = (nombre, categorias, incluir = true) =>
     catalogo.find((p) => normalizar(p.nombre) === normalizar(nombre) && categorias.includes(p.categoria) === incluir);
   const EXTRAS = ['Adiciones', 'Salsas', 'Bebidas'];
+  const unidadesPedidas = (nombre) => {
+    const clave = normalizar(nombre);
+    return items.reduce((total, item) => total + (normalizar(item.producto) === clave ? item.cantidad : 0) +
+      item.cantidad * item.adiciones.filter((extra) => normalizar(extra.nombre) === clave)
+        .reduce((cantidad, extra) => cantidad + extra.cantidad, 0), 0);
+  };
 
   return items.map((it) => {
     // Las hamburguesas antes se llamaban solo "Sencilla", "Doble"...: un carrito viejo aún puede traer ese nombre.
@@ -50,8 +55,7 @@ const cotizar = (items, catalogo, gaseosas = []) => {
     const comprado = gaseosas.find((g) => normalizar(g.nombre) === normalizar(producto.nombre));
     if (comprado) {
       // Sola y como adición en todo el pedido
-      const pedidas = items.reduce((s, o) => s + (normalizar(o.producto) === normalizar(producto.nombre) ? o.cantidad : 0) +
-        o.cantidad * o.adiciones.filter((x) => normalizar(x.nombre) === normalizar(producto.nombre)).reduce((t, x) => t + x.cantidad, 0), 0);
+      const pedidas = unidadesPedidas(producto.nombre);
       if (comprado.agotada || (comprado.stock != null && pedidas > comprado.stock)) {
         throw AppError.badRequest(comprado.agotada || !comprado.stock
           ? `«${producto.nombre}» se agotó por ahora. Quítalo del carrito o elige otro producto.`
@@ -62,18 +66,16 @@ const cotizar = (items, catalogo, gaseosas = []) => {
       if (!buscar(s, ['Salsas'])) throw AppError.badRequest(`La salsa «${s}» no está disponible`);
     }
     const adiciones = it.adiciones.map((a) => {
-      const esGaseosa = /^Gaseosa .+ \(.+\)$/.test(a.nombre);
-      const extra = buscar(a.nombre, [esGaseosa ? 'Bebidas' : 'Adiciones']);
+      const extra = buscar(a.nombre, ['Adiciones', 'Bebidas']);
       // `gaseosas` trae también las adiciones: las dos llevan stock comprado
       const agotada = gaseosas.some((g) => g.agotada && normalizar(g.nombre) === normalizar(a.nombre));
       if (!extra || agotada) throw AppError.badRequest(`La adición «${a.nombre}» no está disponible`);
-      return { nombre: a.nombre, cantidad: a.cantidad, precio: extra.precio };
+      return { nombre: extra.nombre, cantidad: a.cantidad, precio: extra.precio };
     });
     // No more of each soda or addition than its stock (counting it across every line of the order)
     for (const a of adiciones) {
       const g = gaseosas.find((x) => normalizar(x.nombre) === normalizar(a.nombre));
-      const pedidas = items.reduce((s, o) => s + o.cantidad * o.adiciones
-        .filter((x) => normalizar(x.nombre) === normalizar(a.nombre)).reduce((t, x) => t + x.cantidad, 0), 0);
+      const pedidas = unidadesPedidas(a.nombre);
       if (g && g.stock != null && pedidas > g.stock)
         throw AppError.badRequest(`Solo quedan ${g.stock} de «${a.nombre}». Pediste ${pedidas}.`);
     }
