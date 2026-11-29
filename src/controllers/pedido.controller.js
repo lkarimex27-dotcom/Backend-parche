@@ -43,6 +43,8 @@ const imagenComprobante = asyncHandler(async (req, res) =>
   res.set('Cache-Control', 'private, max-age=3600')
     .json({ ok: true, data: await service.imagenComprobante(req.params.id, req.params.indice, req.user.id) }));
 
+const cambiarEstado = asyncHandler(async (req, res) =>
+  res.json({ ok: true, data: await require('../services/produccionEstado.service').cambiarEstadoPedido(req.params.id, req.body.estado, req.user.id) }));
 const entregar = asyncHandler(async (req, res) =>
   res.json({ ok: true, data: await service.entregar(req.params.id, req.body, req.user.id) }));
 
@@ -52,4 +54,4 @@ const cambiarProductos = asyncHandler(async (req, res) =>
 const solicitarDevolucion = asyncHandler(async (req, res) =>
   res.json({ ok: true, data: await service.solicitarDevolucion(req.params.id, req.body, req.user.id) }));
 
-module.exports = { listar, listarMios, eventosMios, obtener, crear, subirComprobante, quitarComprobante, solicitarDevolucion, actualizar, cambiarProductos, entregar, imagenComprobante };
+module.exports = { listar, listarMios, eventosMios, obtener, crear, subirComprobante, quitarComprobante, solicitarDevolucion, actualizar, cambiarEstado, cambiarProductos, entregar, imagenComprobante };
