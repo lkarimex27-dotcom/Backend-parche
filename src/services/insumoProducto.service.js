@@ -158,16 +158,24 @@ const reemplazarImagen = async (tipo, id, imagen) => {
 };
 
 // Conserva la compatibilidad con imágenes antiguas guardadas como Base64.
+// Fotos ya leídas: cada id de imagen nunca cambia de contenido (reemplazar una foto borra la fila y crea otra con
+// id nuevo), así que se guardan en memoria y cada foto sale de la base una vez por arranque, no una por visitante.
+// shortcut: hasta 200 fotos (~15 MB en el peor caso); si el menú crece mucho, pasarlas a Cloudinary.
+const fotos = new Map();
+const MAX_FOTOS = 200;
+
 const imagen = async (idImagen) => {
+  const clave = String(idImagen);
+  if (fotos.has(clave)) return fotos.get(clave);
   const url = await Modelo.obtenerImagen(idImagen);
   const m = /^data:(image\/[a-z+]+);base64,(.+)$/.exec(url || '');
 
   if (!m) throw AppError.notFound('Imagen no encontrada');
 
-  return {
-    tipo: m[1],
-    bytes: Buffer.from(m[2], 'base64'),
-  };
+  const foto = { tipo: m[1], bytes: Buffer.from(m[2], 'base64') };
+  if (fotos.size >= MAX_FOTOS) fotos.delete(fotos.keys().next().value);
+  fotos.set(clave, foto);
+  return foto;
 };
 
 const productosSinStock = () => Modelo.productosSinStock();
