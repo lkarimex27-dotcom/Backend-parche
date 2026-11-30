@@ -141,6 +141,14 @@ module.exports = (cfg) => {
         await PedidoService.avisarSeguimiento(pedido);
         res.json({ ok: true, data: { id: req.params.id, datos_panel: fila } });
       }));
+    // El mismo cambio, pero el servidor arma la fila y calcula los insumos (la app móvil solo dice el estado)
+    const estadoOrden = z.object({ estado: z.enum(['Confirmado', 'En cocina', 'En camino', 'Entregado']) });
+    router.post('/:id/estado', authorize(cfg.modulo, 'EDITAR'), validate(idParam, 'params'), validate(estadoOrden),
+      asyncHandler(async (req, res) => {
+        const data = await require('../services/produccionEstado.service')
+          .cambiarEstadoOrden(req.params.id, req.body.estado, req.user.id, { soloDePedido: !!req.permisoPorPedidos });
+        res.json({ ok: true, data });
+      }));
   }
 
   if (cfg.borrar) {

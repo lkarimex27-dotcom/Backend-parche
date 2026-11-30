@@ -27,6 +27,9 @@ router.get('/:id', authorize(M, 'VER'), validate(v.idParam, 'params'), c.obtener
 router.patch('/:id', authorize(M, 'EDITAR'), validate(v.idParam, 'params'), validate(v.actualizarPedido), c.actualizar);
 // El domiciliario (app móvil o panel): entrega y cobra. El servicio revisa que sea DOMICILIARIO
 router.post('/:id/entrega', authorize(M, 'EDITAR'), validate(v.idParam, 'params'), validate(v.entregar), c.entregar);
+// Avanza el pedido (Recibido → Confirmado → En cocina → En camino → Entregado): al confirmarlo crea su orden de
+// producción y en cocina descuenta los insumos, todo en el servidor (la app móvil no repite las reglas del panel)
+router.post('/:id/estado', authorize(M, 'EDITAR'), validate(v.idParam, 'params'), validate(v.cambiarEstado), c.cambiarEstado);
 router.put('/:id/productos', authorize(M, 'EDITAR'), validate(v.idParam, 'params'), validate(v.cambiarProductos), c.cambiarProductos);
 
 module.exports = router;

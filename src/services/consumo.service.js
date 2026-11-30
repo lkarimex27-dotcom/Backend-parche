@@ -145,4 +145,4 @@ const revisarInsumos = async (c, fila, insumos) => {
 // Solo dentro de la transacción del cambio de estado de la orden (POST /ordenes-produccion/:id/avanzar). Las rutas
 // sueltas que descontaban o sumaban stock (/consumos-produccion) se quitaron: nadie las usaba y cualquiera que
 // pudiera editar pedidos podía mover el inventario con ellas.
-module.exports = { descontarCon, ingresarCon, revisarInsumos, aBase };
+module.exports = { descontarCon, ingresarCon, revisarInsumos, aBase, lineasDe };

@@ -103,6 +103,9 @@ module.exports = {
     id: 'id_pedido',
     modulo: 'PEDIDOS',
     revisar: Reglas.revisarPedidoPanel,
+    // Un código, un pedido: un panel que reenvía filas viejas (p. ej. tras cambiar el formato de la fila) no las
+    // vuelve a crear. El 28/11 así se crearon ~110 copias de cada pedido del panel
+    unico: { columna: 'codigo', posicion: 0, ignorar: [''], mensaje: 'Ese pedido ya existe: no se crea otra vez.' },
     columnas: (r) => ({
       codigo: txt(r[0], 30),
       nombre_contacto: txt(r[1]),

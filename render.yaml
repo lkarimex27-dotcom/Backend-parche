@@ -1,0 +1,39 @@
+# Render (render.com) › New › Blueprint › este repositorio: crea el servicio con esta configuración.
+# Las variables con sync: false se escriben a mano en Render (los mismos valores del .env; nunca en el repo).
+# La base sigue siendo la de Neon: el servidor local y el de Render comparten los datos.
+services:
+  - type: web
+    name: parche-backend
+    runtime: node
+    plan: free # se duerme tras 15 min sin uso; la primera petición tarda ~1 min en despertarlo
+    branch: develop
+    buildCommand: npm ci --omit=dev
+    startCommand: npm start
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: NODE_VERSION
+        value: "20"
+      - key: DATABASE_URL
+        sync: false
+      - key: JWT_SECRET
+        sync: false
+      - key: JWT_EXPIRES_IN
+        value: 7d
+      - key: ADMIN_EMAIL
+        sync: false
+      - key: ADMIN_PASSWORD
+        sync: false
+      - key: MAIL_USER
+        sync: false
+      - key: MAIL_PASS
+        sync: false
+      - key: CLOUDINARY_CLOUD_NAME
+        sync: false
+      - key: CLOUDINARY_API_KEY
+        sync: false
+      - key: CLOUDINARY_API_SECRET
+        sync: false
+      - key: CORS_ORIGINS
+        sync: false

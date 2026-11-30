@@ -80,4 +80,7 @@ const cambiarProductos = z.object({ items });
 // El domiciliario: cuánto efectivo recibió o la foto del comprobante
 const entregar = z.object({ efectivo: z.number().int().min(0).max(10_000_000).optional(), foto: comprobante.optional() });
 
-module.exports = { idParam, crearPedido, cambiarProductos, entregar, subirComprobante, actualizarPedido, quitarComprobante, solicitarDevolucion };
+const { FLUJO_PEDIDO } = require('../utils/reglasPanel');
+const cambiarEstado = z.object({ estado: z.enum(FLUJO_PEDIDO) });
+
+module.exports = { idParam, cambiarEstado, crearPedido, cambiarProductos, entregar, subirComprobante, actualizarPedido, quitarComprobante, solicitarDevolucion };
