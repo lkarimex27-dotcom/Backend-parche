@@ -78,7 +78,28 @@ const valor = async (cfg, id, columna) =>
 const existe = async (cfg, columna, v) =>
   (await query(`SELECT 1 FROM ${cfg.tabla} WHERE ${columna} = $1 LIMIT 1`, [v])).rowCount > 0;
 
+// El código lo da el servidor: se respeta el del cliente si tiene un formato aceptado y está libre; si no (o choca con
+// uno existente), el siguiente libre con el prefijo. El candado por tabla evita que dos registros simultáneos (o la
+// venta automática de un pedido pagado) tomen el mismo número.
+const candadoCodigo = (client, tabla) => client.query('SELECT pg_advisory_xact_lock(hashtext($1))', [`codigo:${tabla}`]);
+const codigoLibre = async (client, cfg, propuesto) => {
+  const { prefijo, columna, acepta, ancho = 4 } = cfg.codigo;
+  await candadoCodigo(client, cfg.tabla);
+  const p = String(propuesto ?? '').trim().toUpperCase();
+  if (acepta.test(p)) {
+    const usado = await client.query(`SELECT 1 FROM ${cfg.tabla} WHERE upper(${columna}) = $1 LIMIT 1`, [p]);
+    if (!usado.rowCount) return p;
+  }
+  const { rows: [r] } = await client.query(
+    `SELECT COALESCE(MAX(substring(${columna} FROM $1)::int), 0) + 1 AS n FROM ${cfg.tabla}`,
+    [`^${prefijo}-([0-9]+)$`]
+  );
+  return `${prefijo}-${String(r?.n ?? 1).padStart(ancho, '0')}`;
+};
+
 module.exports = {
+  candadoCodigo,
+  codigoLibre,
   datos,
   listar,
   crear,
