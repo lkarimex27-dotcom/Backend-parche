@@ -40,4 +40,12 @@ const agregarInsumos = async (c, idProveedor, idsInsumos) => {
     await c.query('UPDATE proveedores SET insumos = $2 WHERE id_proveedor = $1', [idProveedor, [...actuales, ...nuevos].join(', ')]);
 };
 
-module.exports = { listar, obtenerPorId, crear, actualizar, agregarInsumos };
+// Cuántas compras tiene (null si el proveedor no existe)
+const comprasDe = async (id) =>
+  (await query(
+    `SELECT (SELECT count(*) FROM compras WHERE id_proveedor = $1)::int AS n
+      FROM proveedores WHERE id_proveedor = $1`, [id])).rows[0]?.n ?? null;
+
+const eliminar = async (id) => (await query('DELETE FROM proveedores WHERE id_proveedor = $1', [id])).rowCount > 0;
+
+module.exports = { listar, obtenerPorId, crear, actualizar, agregarInsumos, comprasDe, eliminar };

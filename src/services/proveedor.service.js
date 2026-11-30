@@ -17,7 +17,14 @@ const actualizar = async (id, d) => {
   return p;
 };
 
-// Las compras referencian al proveedor, así que "eliminar" lo desactiva.
-const desactivar = async (id) => actualizar(id, { estado: 'INACTIVO' });
+// Se elimina solo si no tiene compras (sus compras lo necesitan); si tiene, se desactiva con PATCH estado
+const eliminar = async (id) => {
+  const compras = await Proveedor.comprasDe(id);
+  if (compras === null) throw AppError.notFound('Proveedor no encontrado');
+  if (compras > 0) {
+    throw AppError.conflict(`No se puede eliminar: tiene ${compras} ${compras === 1 ? 'compra' : 'compras'}. Puedes desactivarlo.`);
+  }
+  await Proveedor.eliminar(id);
+};
 
-module.exports = { listar, obtener, crear, actualizar, desactivar };
+module.exports = { listar, obtener, crear, actualizar, eliminar };
