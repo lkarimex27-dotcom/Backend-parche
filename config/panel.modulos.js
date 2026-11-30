@@ -23,6 +23,47 @@ const idPersonal = async (nombre) =>
     )).rows[0]?.id_usuario ?? null
     : null;
 
+// Totales que no se aceptan del cliente.
+// Venta: con pedido, el total del pedido (subtotal = total, como la arma el panel); sin pedido, la suma de sus
+// líneas (11) si las trae. Devolución: el cliente y el total pagado de su venta (se devuelve todo lo vendido).
+const totalDeLineas = (json) => {
+  try {
+    const l = JSON.parse(String(json || '[]'));
+    if (!Array.isArray(l) || !l.length) return null;
+    const t = l.reduce((s, x) => s + (Number(x.quantity) || 0) * (Number(x.unitPrice) || 0), 0);
+    return t > 0 ? Math.round(t * 100) / 100 : null;
+  } catch {
+    return null;
+  }
+};
+const normalizarVenta = async (r, db = { query }) => {
+  const pedido = String(r[9] ?? '').trim();
+  if (pedido && pedido !== 'Sin pedido') {
+    const { rows: [p] } = await db.query(
+      `SELECT total::float AS total FROM pedidos
+        WHERE COALESCE(codigo, 'PED-' || lpad(id_pedido::text, GREATEST(4, length(id_pedido::text)), '0')) = $1 LIMIT 1`,
+      [pedido]
+    );
+    if (p) {
+      r[6] = p.total;
+      r[7] = p.total;
+      return;
+    }
+  }
+  const t = totalDeLineas(r[11]);
+  if (t !== null) {
+    r[6] = t;
+    r[7] = t;
+  }
+};
+const normalizarDevolucion = async (r, db = { query }) => {
+  if (!r[1]) return;
+  const { rows: [v] } = await db.query('SELECT cliente, total::float AS total FROM ventas WHERE codigo = $1 LIMIT 1', [String(r[1])]);
+  if (!v) return;
+  r[2] = v.cliente ?? r[2];
+  r[8] = v.total;
+};
+
 const primerItem = (json) => {
   try {
     return JSON.parse(json || '[]')[0]?.name ?? null;
@@ -40,6 +81,9 @@ module.exports = {
     // Un pedido tiene una sola venta (posición 9 de la fila = pedido asociado)
     unico: { columna: 'pedido_asociado', posicion: 9, ignorar: ['', 'Sin pedido'], mensaje: 'Ese pedido ya tiene su venta registrada.' },
     revisar: Reglas.revisarVenta,
+    // VTA-AUTO-NN (los que arman el panel y la venta automática) o VTA-NNNN (manual)
+    codigo: { prefijo: 'VTA-AUTO', columna: 'codigo', acepta: /^VTA(-AUTO)?-\d+$/, ancho: 2 },
+    normalizar: normalizarVenta,
     // id_usuario = el vendedor elegido en el panel (si no es del personal, quien la registra); cambia al editar
     usuarioEditable: true,
     columnas: async (r, idUsuario) => ({
@@ -131,6 +175,8 @@ module.exports = {
     id: 'id_devolucion',
     modulo: 'DEVOLUCIONES',
     revisar: Reglas.revisarDevolucion,
+    codigo: { prefijo: 'DEV', columna: 'codigo', acepta: /^DEV-\d+$/ },
+    normalizar: normalizarDevolucion,
     columnas: async (r, idUsuario) => ({
       id_usuario: idUsuario,
       codigo: txt(r[0], 30),

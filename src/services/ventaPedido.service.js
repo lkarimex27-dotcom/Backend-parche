@@ -48,6 +48,8 @@ const asegurarVenta = async (c, pedido, idUsuario, { codigo: codigoDelPedido, li
   const yaTiene = await c.query(`SELECT 1 FROM ventas WHERE pedido_asociado = $1 AND NOT (${anulada}) LIMIT 1`, [pedidoCodigo]);
   if (yaTiene.rowCount) return null;
 
+  // El mismo candado que las ventas del panel: el número no se repite aunque se creen a la vez
+  await c.query('SELECT pg_advisory_xact_lock(hashtext($1))', ['codigo:ventas']);
   const numeros = (await c.query("SELECT codigo FROM ventas WHERE codigo ~ '^VTA-AUTO-[0-9]+$'")).rows
     .map((r) => Number(r.codigo.slice('VTA-AUTO-'.length)));
   const codigo = `VTA-AUTO-${String(Math.max(0, ...numeros) + 1).padStart(2, '0')}`;

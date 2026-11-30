@@ -46,9 +46,14 @@ module.exports = (cfg) => {
     }
     const rechazo = (await cfg.rechazarAlCrear?.(fila)) || cfg.revisar?.(null, fila);
     if (rechazo) throw AppError.conflict(rechazo);
-    const columnas = await cfg.columnas(fila, req.user.id);
-    const id = cfg.tabla === 'devoluciones' && columnas.id_venta
+    const conServidor = cfg.codigo || cfg.normalizar;
+    const id = conServidor || cfg.tabla === 'devoluciones'
       ? await withTransaction(async (client) => {
+          // Código y totales los pone el servidor (la respuesta trae la fila tal como quedó guardada)
+          if (cfg.codigo) fila[0] = await Panel.codigoLibre(client, cfg, fila[0]);
+          if (cfg.normalizar) await cfg.normalizar(fila, client);
+          const columnas = await cfg.columnas(fila, req.user.id);
+          if (cfg.tabla !== 'devoluciones' || !columnas.id_venta) return Panel.crearConCliente(client, cfg, columnas, fila);
           const { rows: [pedido] } = await client.query(
             `SELECT p.devolucion FROM pedidos p JOIN ventas v ON v.id_venta = $1
               WHERE v.pedido_asociado = COALESCE(p.codigo, 'PED-' || lpad(p.id_pedido::text, GREATEST(4, length(p.id_pedido::text)), '0'))
@@ -60,13 +65,14 @@ module.exports = (cfg) => {
           }
           return Panel.crearConCliente(client, cfg, columnas, fila);
         })
-      : await Panel.crear(cfg, columnas, fila);
+      : await Panel.crear(cfg, await cfg.columnas(fila, req.user.id), fila);
     res.status(201).json({ ok: true, data: { id, datos_panel: fila } });
   }));
 
   router.put('/:id', authorize(cfg.modulo, 'EDITAR'), validate(idParam, 'params'), validate(cuerpo),
     asyncHandler(async (req, res) => {
       const fila = req.body.datos_panel;
+      if (cfg.normalizar) await cfg.normalizar(fila);
       // Reglas del negocio también aquí (no solo en la app): estados que solo avanzan, anulaciones con motivo...
       if (cfg.revisar && cfg.tabla !== 'pedidos' && cfg.modulo !== 'ORDENES_PRODUCCION') {
         const anterior = await Panel.datos(cfg, req.params.id);
