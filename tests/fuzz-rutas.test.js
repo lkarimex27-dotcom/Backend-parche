@@ -21,7 +21,7 @@ jest.mock('../config/db', () => {
   };
 });
 jest.mock('../src/models/permiso.model', () => ({
-  tienePermiso: jest.fn(async () => true), tieneRol: jest.fn(async () => false), permisosDeUsuario: jest.fn(async () => []),
+  tienePermiso: jest.fn(async () => true), tieneRol: jest.fn(async () => false), puedeCobrarEnPuerta: jest.fn(async () => false), permisosDeUsuario: jest.fn(async () => []),
 }));
 jest.mock('../src/utils/mailer', () => ({ enviarCorreo: jest.fn(async () => ({})), adjuntos: () => [] }));
 

@@ -74,4 +74,16 @@ const tieneRol = async (idUsuario, rol) =>
     [idUsuario, rol]
   )).rowCount > 0;
 
-module.exports = { tienePermiso, permisosDeUsuario, tieneRol };
+// Marca «Pagado» un domicilio que se cobra al entregarlo: el domiciliario o el administrador
+const puedeCobrarEnPuerta = async (idUsuario) =>
+  (await query(
+    `SELECT 1 FROM usuarios u
+      WHERE u.id_usuario = $1 AND u.estado = 'ACTIVO'
+        AND (u.es_administrador_principal = TRUE OR EXISTS (
+          SELECT 1 FROM roles_usuario ru JOIN roles r ON r.id_rol = ru.id_rol AND r.estado = 'ACTIVO'
+           WHERE ru.id_usuario = u.id_usuario AND (r.nombre_rol = 'DOMICILIARIO' OR upper(r.nombre_rol) ~ ${ROL_ADMIN_SQL})))
+      LIMIT 1`,
+    [idUsuario]
+  )).rowCount > 0;
+
+module.exports = { tienePermiso, permisosDeUsuario, tieneRol, puedeCobrarEnPuerta };
