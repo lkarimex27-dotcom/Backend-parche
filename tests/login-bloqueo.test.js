@@ -21,10 +21,10 @@ describe('Bloqueo de login por intentos fallidos', () => {
 
   it('una clave incorrecta suma un intento y responde el mensaje genérico', async () => {
     await expect(auth.login({ correo: 'ana@x.com', contrasena: 'mala' })).rejects.toThrow('Correo o contraseña incorrectos');
-    expect(Usuario.registrarIntentoFallido).toHaveBeenCalledWith(3, 5, 15);
+    expect(Usuario.registrarIntentoFallido).toHaveBeenCalledWith(3, 10, 15); // 10 intentos, 15 minutos
   });
 
-  it('el quinto intento fallido bloquea y lo dice claro', async () => {
+  it('el décimo intento fallido bloquea y lo dice claro', async () => {
     Usuario.registrarIntentoFallido.mockResolvedValueOnce({ intentos_fallidos: 0, bloqueado_hasta: new Date(Date.now() + 15 * 60000) });
     await expect(auth.login({ correo: 'ana@x.com', contrasena: 'mala' })).rejects.toThrow(/bloqueada.*15 minutos/);
   });

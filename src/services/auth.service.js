@@ -50,7 +50,7 @@ const registrar = async (d) => crearCliente(d, await bcrypt.hash(d.contrasena, 1
 // Registro confirmado por correo: la contraseña ya está hasheada al guardar el código temporal.
 const registrarVerificado = async (d) => crearCliente(d, d.contrasena_hash);
 
-const MAX_INTENTOS = 5;
+const MAX_INTENTOS = 10;
 const MINUTOS_BLOQUEO = 15;
 const mensajeBloqueo = (hasta) => {
   const min = Math.max(1, Math.ceil((new Date(hasta) - Date.now()) / 60000));
