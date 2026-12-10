@@ -8,7 +8,7 @@ const idParam = z.object({ id: z.coerce.number().int().positive() });
 const perdida = z.object({
   id_insumo_producto: z.number().int().positive(),
   cantidad: z.number().int('Va en números enteros (g, ml o und)').positive(),
-  motivo: z.string().trim().max(150).optional(),
+  motivo: z.string({ required_error: 'Escribe el motivo de la pérdida' }).trim().min(3, 'Escribe el motivo de la pérdida').max(150),
   responsable: z.string().trim().max(150).optional(),
   fecha: z
     .string()

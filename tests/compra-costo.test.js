@@ -51,7 +51,11 @@ describe('Fecha de una compra', () => {
 describe('Fecha de una pérdida', () => {
   const { crearPerdida } = require('../src/validators/perdida.validator');
   it('no acepta una fecha futura', () => {
-    expect(crearPerdida.safeParse({ id_insumo_producto: 5, cantidad: 1, fecha: '2999-01-01' }).success).toBe(false);
-    expect(crearPerdida.safeParse({ id_insumo_producto: 5, cantidad: 1, fecha: '2026-01-15' }).success).toBe(true);
+    expect(crearPerdida.safeParse({ id_insumo_producto: 5, cantidad: 1, motivo: 'Deterioro', fecha: '2999-01-01' }).success).toBe(false);
+    expect(crearPerdida.safeParse({ id_insumo_producto: 5, cantidad: 1, motivo: 'Deterioro', fecha: '2026-01-15' }).success).toBe(true);
+  });
+  it('el motivo es obligatorio', () => {
+    expect(crearPerdida.safeParse({ id_insumo_producto: 5, cantidad: 1 }).success).toBe(false);
+    expect(crearPerdida.safeParse({ id_insumo_producto: 5, cantidad: 1, motivo: '  ' }).success).toBe(false);
   });
 });
