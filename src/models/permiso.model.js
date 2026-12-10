@@ -1,4 +1,5 @@
 const { query } = require('../../config/db');
+const { ROL_ADMIN_SQL } = require('../utils/rolAdmin');
 
 const tienePermiso = async (idUsuario, modulo, privilegio) => {
   const { rowCount } = await query(
@@ -11,7 +12,7 @@ const tienePermiso = async (idUsuario, modulo, privilegio) => {
             SELECT 1
               FROM roles_usuario ru
               JOIN roles r ON r.id_rol = ru.id_rol AND r.estado = 'ACTIVO'
-             WHERE ru.id_usuario = u.id_usuario AND r.nombre_rol = 'ADMINISTRADOR'
+             WHERE ru.id_usuario = u.id_usuario AND upper(r.nombre_rol) ~ ${ROL_ADMIN_SQL}
           )
           OR EXISTS (
             SELECT 1
@@ -45,7 +46,7 @@ const permisosDeUsuario = async (idUsuario) =>
          JOIN roles r ON r.id_rol = ru.id_rol AND r.estado = 'ACTIVO'
          CROSS JOIN modulos m
          CROSS JOIN privilegios pr
-        WHERE ru.id_usuario = $1 AND r.nombre_rol = 'ADMINISTRADOR'
+        WHERE ru.id_usuario = $1 AND upper(r.nombre_rol) ~ ${ROL_ADMIN_SQL}
        UNION
        SELECT m.id_modulo, pr.id_privilegio
          FROM usuarios u
