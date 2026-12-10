@@ -109,12 +109,17 @@ describe('Lo que una orden saca del inventario', () => {
 describe('Fila de la orden al cambiar de estado', () => {
   const base = ['OP-0044', 'Mini', 2, 44, '2026-11-28', '16:37', '2026-11-28', '16:37', 'En cocina', '', 0, 'Sí',
     JSON.stringify([{ status: 'Confirmado' }]), '[]', 'Sí', 'PED-0007', ''];
-  const t = { fecha: '2026-11-28', hora: '17:00', reloj: '5:00:00 PM' };
+  const t = { fecha: '2026-11-29', hora: '17:00', reloj: '5:00:00 PM' };
+
+  it('conserva la creación y guarda fecha y hora del cambio', () => {
+    const f = S.filaAvanzada(base, 'En camino', { consume: false, salida: 7 }, t);
+    expect(f.slice(4, 8)).toEqual(['2026-11-28', '16:37', '2026-11-29', '5:00:00 PM']);
+  });
 
   it('al salir de cocina toma el siguiente número de salida y deja su hora', () => {
     const f = S.filaAvanzada(base, 'En camino', { consume: false, salida: 7 }, t);
     expect(f[8]).toBe('En camino');
-    expect(f[9]).toBe('2026-11-28 5:00:00 PM');
+    expect(f[9]).toBe('2026-11-29 5:00:00 PM');
     expect(f[10]).toBe(8);
     expect(JSON.parse(f[12]).map((h) => h.status)).toEqual(['Confirmado', 'En camino']);
   });
