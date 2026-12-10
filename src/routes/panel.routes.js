@@ -29,6 +29,12 @@ const cuerpo = z.object({
 
 // Fábrica: panelRoutes(require('../../config/panel.modulos').ventas) -> /api/ventas
 // Al crear, id_usuario = quien registra (o lo que diga la config); al editar se conserva salvo usuarioEditable.
+// Tipos, cantidades, fechas y estados de la fila según el módulo (validators/panel.validator.js)
+const revisarFila = (cfg) => (req, _res, next) => {
+  const error = cfg.validar?.(req.body.datos_panel);
+  return next(error ? AppError.badRequest(error) : undefined);
+};
+
 module.exports = (cfg) => {
   const router = Router();
   router.use(authenticate);
@@ -38,7 +44,7 @@ module.exports = (cfg) => {
     res.json({ ok: true, data: registros });
   }));
 
-  router.post('/', authorize(cfg.modulo, 'CREAR'), validate(cuerpo), asyncHandler(async (req, res) => {
+  router.post('/', authorize(cfg.modulo, 'CREAR'), validate(cuerpo), revisarFila(cfg), asyncHandler(async (req, res) => {
     const fila = req.body.datos_panel;
     if (cfg.unico) {
       const v = String(fila[cfg.unico.posicion] ?? '').trim();
@@ -70,7 +76,7 @@ module.exports = (cfg) => {
     res.status(201).json({ ok: true, data: { id, datos_panel: fila } });
   }));
 
-  router.put('/:id', authorize(cfg.modulo, 'EDITAR'), validate(idParam, 'params'), validate(cuerpo),
+  router.put('/:id', authorize(cfg.modulo, 'EDITAR'), validate(idParam, 'params'), validate(cuerpo), revisarFila(cfg),
     asyncHandler(async (req, res) => {
       const fila = req.body.datos_panel;
       // Al editar, los precios de lo que ya estaba salen de la fila guardada

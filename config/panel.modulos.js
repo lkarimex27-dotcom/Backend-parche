@@ -3,6 +3,7 @@
 const { query } = require('./db');
 const Reglas = require('../src/utils/reglasPanel');
 const { repreciar } = require('../src/utils/preciosPanel');
+const ValidarFila = require('../src/validators/panel.validator');
 
 const hoy = () => new Date().toLocaleDateString('en-CA', { timeZone: 'America/Bogota' }); // AAAA-MM-DD
 const fecha = (v) => (/^\d{4}-\d{2}-\d{2}$/.test(String(v ?? '')) ? String(v) : hoy());
@@ -73,6 +74,7 @@ module.exports = {
   // [0 código, 1 vendedor, 2 cliente, 3 fecha, 4 tipo, 5 método de pago, 6 subtotal, 7 total, 8 estado, 9 pedido, ...]
   ventas: {
     tabla: 'ventas',
+    validar: ValidarFila.ventas,
     id: 'id_venta',
     modulo: 'VENTAS',
     // Un pedido tiene una sola venta (posición 9 de la fila = pedido asociado)
@@ -99,6 +101,7 @@ module.exports = {
   // [0 código, 1 productos, 2 cantidad, 3 prioridad, 4 fecha creación, 5 hora, 6-7 fecha/hora estado, 8 estado, ...]
   ordenes_produccion: {
     tabla: 'ordenes_produccion',
+    validar: ValidarFila.ordenes_produccion,
     id: 'id_orden_produccion',
     modulo: 'ORDENES_PRODUCCION',
     borrar: true,
@@ -117,6 +120,7 @@ module.exports = {
   // [0 código, 1 productos, 2 productos (JSON), 3 cantidad, 4 motivo, 5 fecha, 6 observación, 7 unidad, 8 estado]
   productos_no_conformes: {
     tabla: 'producto_no_conforme',
+    validar: ValidarFila.productos_no_conformes,
     id: 'id_producto_no_conforme',
     modulo: 'PRODUCTO_NO_CONFORME',
     borrar: true,
@@ -141,6 +145,7 @@ module.exports = {
   // (los de la tienda van por /api/pedidos con su cliente y precios calculados en el servidor)
   pedidos_panel: {
     tabla: 'pedidos',
+    validar: ValidarFila.pedidos_panel,
     id: 'id_pedido',
     modulo: 'PEDIDOS',
     revisar: Reglas.revisarPedidoPanel,
@@ -170,6 +175,7 @@ module.exports = {
   // [0 código, 1 código de la venta, 2 cliente, 3 cliente (texto libre), 4 motivo, 5 fecha]
   devoluciones: {
     tabla: 'devoluciones',
+    validar: ValidarFila.devoluciones,
     id: 'id_devolucion',
     modulo: 'DEVOLUCIONES',
     revisar: Reglas.revisarDevolucion,
