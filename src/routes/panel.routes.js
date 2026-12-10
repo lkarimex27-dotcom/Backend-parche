@@ -46,8 +46,9 @@ module.exports = (cfg) => {
     }
     const rechazo = (await cfg.rechazarAlCrear?.(fila)) || cfg.revisar?.(null, fila);
     if (rechazo) throw AppError.conflict(rechazo);
-    const conServidor = cfg.codigo || cfg.normalizar;
-    const id = conServidor || cfg.tabla === 'devoluciones'
+    // Sin código del servidor (pedidos del panel) los totales se calculan aquí, fuera de la transacción
+    if (cfg.normalizar && !cfg.codigo) await cfg.normalizar(fila);
+    const id = cfg.codigo || cfg.tabla === 'devoluciones'
       ? await withTransaction(async (client) => {
           // Código y totales los pone el servidor (la respuesta trae la fila tal como quedó guardada)
           if (cfg.codigo) fila[0] = await Panel.codigoLibre(client, cfg, fila[0]);
@@ -72,7 +73,8 @@ module.exports = (cfg) => {
   router.put('/:id', authorize(cfg.modulo, 'EDITAR'), validate(idParam, 'params'), validate(cuerpo),
     asyncHandler(async (req, res) => {
       const fila = req.body.datos_panel;
-      if (cfg.normalizar) await cfg.normalizar(fila);
+      // Al editar, los precios de lo que ya estaba salen de la fila guardada
+      if (cfg.normalizar) await cfg.normalizar(fila, undefined, await Panel.datos(cfg, req.params.id));
       // Reglas del negocio también aquí (no solo en la app): estados que solo avanzan, anulaciones con motivo...
       if (cfg.revisar && cfg.tabla !== 'pedidos' && cfg.modulo !== 'ORDENES_PRODUCCION') {
         const anterior = await Panel.datos(cfg, req.params.id);
