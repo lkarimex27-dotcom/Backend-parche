@@ -31,11 +31,4 @@ const actualizar = async (id, d) => {
   return obtener(id);
 };
 
-const eliminar = async (id) => {
-  await withTransaction(async (c) => {
-    await obtener(id, c, true);
-    await Domicilio.eliminar(c, id);
-  });
-};
-
-module.exports = { listar, obtener, crear, actualizar, eliminar };
+module.exports = { listar, obtener, crear, actualizar };

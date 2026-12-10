@@ -9,9 +9,4 @@ const crear = asyncHandler(async (req, res) =>
   res.status(201).json({ ok: true, data: await service.crear(req.body) }));
 const actualizar = asyncHandler(async (req, res) =>
   res.json({ ok: true, data: await service.actualizar(req.params.id, req.body) }));
-const eliminar = asyncHandler(async (req, res) => {
-  await service.eliminar(req.params.id);
-  res.status(204).send();
-});
-
-module.exports = { listar, obtener, crear, actualizar, eliminar };
+module.exports = { listar, obtener, crear, actualizar };
