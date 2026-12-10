@@ -6,6 +6,7 @@ const panelRoutes = require('./panel.routes');
 const PANEL = require('../../config/panel.modulos');
 const Panel = require('../models/panel.model');
 const asyncHandler = require('../utils/asyncHandler');
+const AppError = require('../errors/AppError');
 const validate = require('../middlewares/validate.middleware');
 const { authenticate, authorize } = require('../middlewares/auth.middleware');
 
@@ -67,6 +68,12 @@ router.post(
   authorize('PRODUCTO_NO_CONFORME', 'CREAR'),
   authorize('ORDENES_PRODUCCION', 'CREAR'),
   validate(pncConReposicionBody),
+  (req, _res, next) => {
+    const { producto_no_conforme, orden_produccion, orden_produccion_afectada } = req.body;
+    const error = PANEL.productos_no_conformes.validar(producto_no_conforme) || PANEL.ordenes_produccion.validar(orden_produccion) ||
+      (orden_produccion_afectada && PANEL.ordenes_produccion.validar(orden_produccion_afectada.datos_panel));
+    next(error ? AppError.badRequest(error) : undefined);
+  },
   authorizeEdicionOrdenSiAplica,
   asyncHandler(async (req, res) => {
     const { producto_no_conforme, orden_produccion, orden_produccion_afectada } = req.body;

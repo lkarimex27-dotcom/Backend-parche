@@ -34,8 +34,12 @@ const responder = ({ usado = false, siguiente = 8, pedido, venta } = {}) =>
     if (sql.includes('MAX(substring')) return { rows: [{ n: siguiente }] };
     if (sql.includes('FROM pedidos')) return { rows: pedido ? [pedido] : [] };
     if (sql.includes('FROM ventas')) return { rows: venta ? [venta] : [] };
+    if (sql.includes('FROM insumos_productos')) return { rows: PRECIOS };
     return { rowCount: 0, rows: [] };
   });
+
+// Precios del menú en la base
+const PRECIOS = [{ nombre: 'Mini', precio: 6000, tipo: 'PRODUCTO' }, { nombre: 'Queso', precio: 2000, tipo: 'INSUMO' }];
 
 const venta = (codigo, pedido, subtotal, total, lineas = '[]') =>
   [codigo, 'Admin', 'Camila', '2026-11-30', 'Local', 'Efectivo', subtotal, total, 'Pagada', pedido, 'Entregado', lineas];
@@ -59,12 +63,27 @@ describe('ventas', () => {
     expect(res.body.data.datos_panel[0]).toBe('VTA-AUTO-42');
   });
 
-  it('sin pedido, el total es la suma de sus líneas', async () => {
+  it('sin pedido, el total es la suma de sus líneas con los precios de la base (no los del navegador)', async () => {
     responder();
-    const lineas = JSON.stringify([{ product: 'Mini', quantity: 2, unitPrice: 6000 }, { product: 'Queso', quantity: 1, unitPrice: 2000 }]);
+    const lineas = JSON.stringify([{ product: 'Mini', quantity: 2, unitPrice: 1 }, { product: 'Queso', quantity: 1, unitPrice: 1 }]);
     const res = await request(app).post('/ventas').send({ datos_panel: venta('', 'Sin pedido', 999, 999, lineas) });
     expect(res.body.data.datos_panel[0]).toBe('VTA-AUTO-08');
     expect(res.body.data.datos_panel.slice(6, 8)).toEqual([14000, 14000]);
+    expect(JSON.parse(res.body.data.datos_panel[11]).map((l) => l.unitPrice)).toEqual([6000, 2000]);
+  });
+
+  it('sin pedido y sin líneas, el total que manda el navegador no se acepta', async () => {
+    responder();
+    const res = await request(app).post('/ventas').send({ datos_panel: venta('', 'Sin pedido', 999, 999) });
+    expect(res.body.data.datos_panel.slice(6, 8)).toEqual([0, 0]);
+  });
+
+  it('un producto que no está en la base se rechaza', async () => {
+    responder();
+    const lineas = JSON.stringify([{ product: 'Inventado', quantity: 1, unitPrice: 1 }]);
+    const res = await request(app).post('/ventas').send({ datos_panel: venta('', 'Sin pedido', 1, 1, lineas) });
+    expect(res.status).toBe(400);
+    expect(res.body.mensaje).toMatch(/Inventado/);
   });
 });
 

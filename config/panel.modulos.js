@@ -2,6 +2,8 @@
 // las columnas principales de cada tabla. `columnas(fila, idUsuario)` lee las posiciones de la fila del panel.
 const { query } = require('./db');
 const Reglas = require('../src/utils/reglasPanel');
+const { repreciar } = require('../src/utils/preciosPanel');
+const ValidarFila = require('../src/validators/panel.validator');
 
 const hoy = () => new Date().toLocaleDateString('en-CA', { timeZone: 'America/Bogota' }); // AAAA-MM-DD
 const fecha = (v) => (/^\d{4}-\d{2}-\d{2}$/.test(String(v ?? '')) ? String(v) : hoy());
@@ -25,18 +27,9 @@ const idPersonal = async (nombre) =>
 
 // Totales que no se aceptan del cliente.
 // Venta: con pedido, el total del pedido (subtotal = total, como la arma el panel); sin pedido, la suma de sus
-// líneas (11) si las trae. Devolución: el cliente y el total pagado de su venta (se devuelve todo lo vendido).
-const totalDeLineas = (json) => {
-  try {
-    const l = JSON.parse(String(json || '[]'));
-    if (!Array.isArray(l) || !l.length) return null;
-    const t = l.reduce((s, x) => s + (Number(x.quantity) || 0) * (Number(x.unitPrice) || 0), 0);
-    return t > 0 ? Math.round(t * 100) / 100 : null;
-  } catch {
-    return null;
-  }
-};
-const normalizarVenta = async (r, db = { query }) => {
+// líneas (11) con los precios de la base. Sin líneas: al editar queda lo guardado; al crear, 0.
+// Devolución: el cliente y el total pagado de su venta (se devuelve todo lo vendido).
+const normalizarVenta = async (r, db = { query }, anterior) => {
   const pedido = String(r[9] ?? '').trim();
   if (pedido && pedido !== 'Sin pedido') {
     const { rows: [p] } = await db.query(
@@ -50,11 +43,16 @@ const normalizarVenta = async (r, db = { query }) => {
       return;
     }
   }
-  const t = totalDeLineas(r[11]);
-  if (t !== null) {
-    r[6] = t;
-    r[7] = t;
-  }
+  const lineas = await repreciar(r[11], anterior?.[11], db);
+  if (lineas) r[11] = lineas.json;
+  r[6] = lineas ? lineas.total : num(anterior?.[6]);
+  r[7] = lineas ? lineas.total : num(anterior?.[7]);
+};
+// Pedido del panel: el total (6) es la suma de sus líneas (10) con los precios de la base
+const normalizarPedidoPanel = async (r, db = { query }, anterior) => {
+  const lineas = await repreciar(r[10], anterior?.[10], db);
+  if (lineas) r[10] = lineas.json;
+  r[6] = lineas ? lineas.total : num(anterior?.[6]);
 };
 const normalizarDevolucion = async (r, db = { query }) => {
   if (!r[1]) return;
@@ -76,6 +74,7 @@ module.exports = {
   // [0 código, 1 vendedor, 2 cliente, 3 fecha, 4 tipo, 5 método de pago, 6 subtotal, 7 total, 8 estado, 9 pedido, ...]
   ventas: {
     tabla: 'ventas',
+    validar: ValidarFila.ventas,
     id: 'id_venta',
     modulo: 'VENTAS',
     // Un pedido tiene una sola venta (posición 9 de la fila = pedido asociado)
@@ -102,6 +101,7 @@ module.exports = {
   // [0 código, 1 productos, 2 cantidad, 3 prioridad, 4 fecha creación, 5 hora, 6-7 fecha/hora estado, 8 estado, ...]
   ordenes_produccion: {
     tabla: 'ordenes_produccion',
+    validar: ValidarFila.ordenes_produccion,
     id: 'id_orden_produccion',
     modulo: 'ORDENES_PRODUCCION',
     borrar: true,
@@ -120,6 +120,7 @@ module.exports = {
   // [0 código, 1 productos, 2 productos (JSON), 3 cantidad, 4 motivo, 5 fecha, 6 observación, 7 unidad, 8 estado]
   productos_no_conformes: {
     tabla: 'producto_no_conforme',
+    validar: ValidarFila.productos_no_conformes,
     id: 'id_producto_no_conforme',
     modulo: 'PRODUCTO_NO_CONFORME',
     borrar: true,
@@ -144,9 +145,11 @@ module.exports = {
   // (los de la tienda van por /api/pedidos con su cliente y precios calculados en el servidor)
   pedidos_panel: {
     tabla: 'pedidos',
+    validar: ValidarFila.pedidos_panel,
     id: 'id_pedido',
     modulo: 'PEDIDOS',
     revisar: Reglas.revisarPedidoPanel,
+    normalizar: normalizarPedidoPanel,
     // Un código, un pedido: un panel que reenvía filas viejas (p. ej. tras cambiar el formato de la fila) no las
     // vuelve a crear. El 28/11 así se crearon ~110 copias de cada pedido del panel
     unico: { columna: 'codigo', posicion: 0, ignorar: [''], mensaje: 'Ese pedido ya existe: no se crea otra vez.' },
@@ -172,6 +175,7 @@ module.exports = {
   // [0 código, 1 código de la venta, 2 cliente, 3 cliente (texto libre), 4 motivo, 5 fecha]
   devoluciones: {
     tabla: 'devoluciones',
+    validar: ValidarFila.devoluciones,
     id: 'id_devolucion',
     modulo: 'DEVOLUCIONES',
     revisar: Reglas.revisarDevolucion,
