@@ -7,6 +7,7 @@ const Auditoria = require('../models/auditoria.model');
 const Permiso = require('../models/permiso.model');
 const { contrasenaProvisional, enviarProvisional } = require('../utils/provisional');
 const { exigirDatosUnicos } = require('../utils/datosUnicos');
+const { esRolAdmin } = require('../utils/rolAdmin');
 
 const ROUNDS = 10;
 
@@ -28,7 +29,7 @@ const normalizarRol = (rol) =>
   rol.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-zA-Z0-9]+/g, '_').toUpperCase();
 
 // Dar o quitar el rol Administrador es dar todos los permisos: exige poder editar roles, no solo usuarios (B2)
-const tieneAdmin = (roles) => (roles || []).some((rol) => normalizarRol(rol) === 'ADMINISTRADOR');
+const tieneAdmin = (roles) => (roles || []).some(esRolAdmin);
 const exigirPermisoDeRoles = async (idQuienEdita) => {
   if (!(await Permiso.tienePermiso(idQuienEdita, 'ROLES_PERMISOS', 'EDITAR'))) {
     throw AppError.forbidden('Solo quien puede editar roles y permisos puede dar o quitar el rol Administrador.');
@@ -79,7 +80,7 @@ const actualizar = async (id, d, idQuienEdita) => {
   }
   if (usuario.es_administrador_principal) {
     const conservaRolAdministrador = !d.roles ||
-      d.roles.some((rol) => normalizarRol(rol) === 'ADMINISTRADOR');
+      d.roles.some(esRolAdmin);
     if (!conservaRolAdministrador || d.estado === 'INACTIVO') {
       throw AppError.badRequest('El superadministrador no se puede desactivar ni quitar del rol Administrador.');
     }

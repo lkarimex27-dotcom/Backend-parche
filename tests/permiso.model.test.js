@@ -14,7 +14,7 @@ describe('permisos efectivos', () => {
 
     await expect(Permiso.tienePermiso(5, 'ORDENES_PRODUCCION', 'EDITAR')).resolves.toBe(true);
 
-    expect(query.mock.calls[0][0]).toContain("r.nombre_rol = 'ADMINISTRADOR'");
+    expect(query.mock.calls[0][0]).toContain("upper(r.nombre_rol) ~ '^ADMINISTRADOR(A|AS|ES)?$'");
     expect(query.mock.calls[0][1]).toEqual([5, 'ORDENES_PRODUCCION', 'EDITAR']);
   });
 
@@ -25,7 +25,7 @@ describe('permisos efectivos', () => {
 
     expect(query.mock.calls[0][0]).toContain('CROSS JOIN modulos m');
     expect(query.mock.calls[0][0]).toContain('CROSS JOIN privilegios pr');
-    expect(query.mock.calls[0][0]).toContain("r.nombre_rol = 'ADMINISTRADOR'");
+    expect(query.mock.calls[0][0]).toContain("upper(r.nombre_rol) ~ '^ADMINISTRADOR(A|AS|ES)?$'");
     expect(query.mock.calls[0][0]).toContain('u.es_administrador_principal = TRUE');
     expect(query.mock.calls[0][1]).toEqual([5]);
   });

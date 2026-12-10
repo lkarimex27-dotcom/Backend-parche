@@ -2,6 +2,13 @@ const Rol = require('../models/rol.model');
 const { withTransaction } = require('../../config/db');
 const AppError = require('../errors/AppError');
 const { enviarCorreo } = require('../utils/mailer');
+const { esRolAdmin } = require('../utils/rolAdmin');
+
+const NO_EDITABLE = 'El rol de administrador no se puede editar, desactivar ni eliminar: siempre tiene todos los permisos.';
+// Otro rol con nombre de administrador tendría todos los permisos sin que nadie se los diera
+const nombreLibre = (nombre) => {
+  if (nombre !== undefined && esRolAdmin(nombre)) throw AppError.conflict('Ese nombre es del rol de administrador; usa otro.');
+};
 
 const escapar = (t) => String(t ?? '').replace(/[&<>"]/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]));
 
@@ -30,10 +37,15 @@ const obtener = async (id) => {
   return { ...r, permisos: await Rol.permisosDeRol(id) };
 };
 
-const crear = (d) => Rol.crear(d);
+const crear = async (d) => {
+  nombreLibre(d.nombre_rol);
+  return Rol.crear(d);
+};
 
 const actualizar = async (id, d) => {
   const antes = await Rol.obtenerPorId(id);
+  if (antes && esRolAdmin(antes.nombre_rol)) throw AppError.forbidden(NO_EDITABLE);
+  nombreLibre(d.nombre_rol);
   const r = await Rol.actualizar(id, d);
   if (!r) throw AppError.notFound('Rol no encontrado');
   if (antes && r.estado !== antes.estado) await avisarCambioEstado(r);
@@ -43,6 +55,7 @@ const actualizar = async (id, d) => {
 const eliminar = async (id) => {
   const r = await Rol.obtenerPorId(id);
   if (!r) throw AppError.notFound('Rol no encontrado');
+  if (esRolAdmin(r.nombre_rol)) throw AppError.forbidden(NO_EDITABLE);
   if (r.estado !== 'INACTIVO') throw AppError.conflict('Solo se puede eliminar un rol inactivo. Desactívalo primero.');
   const n = await Rol.contarUsuarios(id);
   if (n) throw AppError.conflict(`El rol tiene usuarios asociados (${n}); quítales el rol antes de eliminarlo.`);
@@ -50,7 +63,7 @@ const eliminar = async (id) => {
 };
 
 const reemplazarPermisos = async (id, { permisos }) => {
-  await obtener(id);
+  if (esRolAdmin((await obtener(id)).nombre_rol)) throw AppError.forbidden(NO_EDITABLE);
   await withTransaction(async (c) => {
     if (!(await Rol.reemplazarPermisos(c, id, permisos))) {
       throw AppError.badRequest('Algún módulo o privilegio indicado no existe (revisa GET /api/roles/catalogo)');
