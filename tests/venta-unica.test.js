@@ -5,8 +5,13 @@ const mockConVenta = new Set(['PED-6']);
 jest.mock('../src/models/panel.model', () => ({
   existe: jest.fn(async (_cfg, _col, v) => mockConVenta.has(v)),
   crear: jest.fn(async () => 99),
+  crearConCliente: jest.fn(async () => 99),
+  codigoLibre: jest.fn(async (_c, _cfg, propuesto) => propuesto),
 }));
-jest.mock('../config/db', () => ({ query: jest.fn(async () => ({ rows: [] })) }));
+jest.mock('../config/db', () => {
+  const query = jest.fn(async () => ({ rows: [] }));
+  return { query, withTransaction: jest.fn((fn) => fn({ query })) };
+});
 jest.mock('../src/middlewares/auth.middleware', () => ({
   authenticate: (req, _res, next) => { req.user = { id: 1 }; next(); },
   authorize: () => (_req, _res, next) => next(),
@@ -28,11 +33,11 @@ describe('Una venta por pedido', () => {
   beforeEach(() => jest.clearAllMocks());
   it('no crea otra venta para un pedido que ya la tiene', async () => {
     await request(app).post('/ventas').send({ datos_panel: fila('PED-6') }).expect(409);
-    expect(Panel.crear).not.toHaveBeenCalled();
+    expect(Panel.crearConCliente).not.toHaveBeenCalled();
   });
   it('sí crea la venta de un pedido nuevo y las ventas sin pedido', async () => {
     await request(app).post('/ventas').send({ datos_panel: fila('PED-10') }).expect(201);
     await request(app).post('/ventas').send({ datos_panel: fila('Sin pedido') }).expect(201);
-    expect(Panel.crear).toHaveBeenCalledTimes(2);
+    expect(Panel.crearConCliente).toHaveBeenCalledTimes(2);
   });
 });
