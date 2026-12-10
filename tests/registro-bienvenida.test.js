@@ -1,6 +1,8 @@
 process.env.JWT_SECRET = 'secreto_de_pruebas_secreto_de_pruebas_123';
 
 // Sin base de datos ni Gmail: registro público desde la web del cliente
+// Correo y documento libres (eso se prueba en datos-unicos.test.js)
+jest.mock('../src/utils/datosUnicos', () => ({ exigirDatosUnicos: jest.fn(async () => undefined) }));
 jest.mock('../config/db', () => ({ withTransaction: (fn) => fn({}) }));
 jest.mock('../src/models/usuario.model', () => ({
   crearUsuario: jest.fn(async () => ({ id_usuario: 30 })),

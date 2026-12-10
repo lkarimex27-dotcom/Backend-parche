@@ -53,12 +53,4 @@ const actualizar = async (c, id, d) => {
   );
 };
 
-const eliminar = (c, id) =>
-  c.query(
-    `UPDATE pedidos
-        SET nombre_contacto = NULL, telefono_contacto = NULL, direccion_entrega = NULL
-      WHERE id_pedido = $1`,
-    [id]
-  );
-
-module.exports = { listar, obtenerPorPedido, obtenerPedidoParaCrear, crear, actualizar, eliminar };
+module.exports = { listar, obtenerPorPedido, obtenerPedidoParaCrear, crear, actualizar };

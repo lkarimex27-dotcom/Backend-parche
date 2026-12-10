@@ -36,6 +36,8 @@ CREATE TABLE IF NOT EXISTS usuarios (
 );
 ALTER TABLE usuarios ADD COLUMN IF NOT EXISTS es_administrador_principal BOOLEAN NOT NULL DEFAULT FALSE;
 ALTER TABLE usuarios ADD COLUMN IF NOT EXISTS requiere_cambio_contrasena BOOLEAN NOT NULL DEFAULT FALSE;
+-- Un correo es uno solo, con o sin mayúsculas (el login ya compara así): Ana@x.com y ana@x.com no pueden ser dos cuentas
+CREATE UNIQUE INDEX IF NOT EXISTS uq_usuarios_correo_lower ON usuarios (lower(correo));
 
 -- 5. PROVEEDORES
 CREATE TABLE IF NOT EXISTS proveedores (

@@ -1,4 +1,5 @@
 const bcrypt = require('bcryptjs');
+const { exigirDatosUnicos } = require('../utils/datosUnicos');
 const jwt = require('jsonwebtoken');
 const env = require('../../config/env');
 const { withTransaction } = require('../../config/db');
@@ -22,6 +23,7 @@ const perfilCompleto = async (id) => {
 
 const crearCliente = async (d, hash) => {
   const id = await withTransaction(async (c) => {
+    await exigirDatosUnicos(c, { correo: d.correo, documento: d.documento });
     const u = await Usuario.crearUsuario(c, { correo: d.correo, hash });
     await Usuario.crearPersona(c, { id_usuario: u.id_usuario, ...d, tipo: 'CLIENTE' });
     if (!(await Usuario.reemplazarRoles(c, u.id_usuario, ['CLIENTE']))) {
@@ -81,6 +83,7 @@ const me = async (id) => {
 };
 
 const actualizarPerfil = async (id, d) => {
+  await exigirDatosUnicos(null, { documento: d.documento, idUsuario: id });
   await Usuario.actualizarPerfil(id, d);
   return me(id);
 };

@@ -2,6 +2,8 @@ process.env.JWT_SECRET = 'secreto_de_pruebas_secreto_de_pruebas_123';
 process.env.DEFAULT_PASSWORD_CAJERO = 'CajeroTemporal2026';
 
 // Sin base de datos ni Gmail: se simulan la cuenta, la persona, los roles y el envío del correo
+// Correo y documento libres (eso se prueba en datos-unicos.test.js)
+jest.mock('../src/utils/datosUnicos', () => ({ exigirDatosUnicos: jest.fn(async () => undefined) }));
 jest.mock('../config/db', () => ({ withTransaction: (fn) => fn({}) }));
 jest.mock('../src/models/usuario.model', () => ({
   crearUsuario: jest.fn(async () => ({ id_usuario: 9 })),
