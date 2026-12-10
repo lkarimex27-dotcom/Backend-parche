@@ -55,7 +55,7 @@ const solicitar = async (datos) => {
   }
 };
 
-const verificar = async ({ correo: correoEntrada, codigo }) => {
+const verificar = async ({ correo: correoEntrada, codigo, acepta_datos }) => {
   const correo = correoEntrada.trim().toLowerCase();
   const invalido = AppError.badRequest('El código es incorrecto o ya venció. Solicita uno nuevo.');
   const codigoHash = await Registro.gastarIntento(correo, MAX_INTENTOS);
@@ -71,6 +71,7 @@ const verificar = async ({ correo: correoEntrada, codigo }) => {
     tipo_documento: cuenta.tipo_documento,
     documento: cuenta.documento,
     telefono: cuenta.telefono,
+    acepta_datos,
   });
 };
 

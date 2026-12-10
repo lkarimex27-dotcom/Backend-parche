@@ -24,7 +24,7 @@ const perfilCompleto = async (id) => {
 const crearCliente = async (d, hash) => {
   const id = await withTransaction(async (c) => {
     await exigirDatosUnicos(c, { correo: d.correo, documento: d.documento });
-    const u = await Usuario.crearUsuario(c, { correo: d.correo, hash });
+    const u = await Usuario.crearUsuario(c, { correo: d.correo, hash, aceptaDatos: d.acepta_datos === true });
     await Usuario.crearPersona(c, { id_usuario: u.id_usuario, ...d, tipo: 'CLIENTE' });
     if (!(await Usuario.reemplazarRoles(c, u.id_usuario, ['CLIENTE']))) {
       throw AppError.badRequest('El rol CLIENTE no existe. Ejecuta npm run db:seed');
@@ -50,7 +50,7 @@ const registrar = async (d) => crearCliente(d, await bcrypt.hash(d.contrasena, 1
 // Registro confirmado por correo: la contraseña ya está hasheada al guardar el código temporal.
 const registrarVerificado = async (d) => crearCliente(d, d.contrasena_hash);
 
-const MAX_INTENTOS = 5;
+const MAX_INTENTOS = 10;
 const MINUTOS_BLOQUEO = 15;
 const mensajeBloqueo = (hasta) => {
   const min = Math.max(1, Math.ceil((new Date(hasta) - Date.now()) / 60000));

@@ -27,6 +27,8 @@ const solicitarRegistro = registro;
 const verificarCodigo = z.object({
   correo,
   codigo: z.string().trim().regex(/^\d{6}$/, 'El código tiene 6 dígitos'),
+  // Ley 1581: aceptó la política de tratamiento de datos (la web lo exige; la app móvil aún no lo manda)
+  acepta_datos: z.boolean().optional(),
 });
 
 // Perfil propio (cliente o personal)
