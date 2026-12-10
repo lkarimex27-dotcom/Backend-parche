@@ -5,6 +5,8 @@ const usuarios = {
   1: { id_usuario: 1, correo: 'admin@minifood.com', es_administrador_principal: true, roles: ['ADMINISTRADOR'] },
   2: { id_usuario: 2, correo: 'ana@minifood.com', es_administrador_principal: false, roles: ['ADMINISTRADOR'] },
 };
+// Correo y documento libres (eso se prueba en datos-unicos.test.js)
+jest.mock('../src/utils/datosUnicos', () => ({ exigirDatosUnicos: jest.fn(async () => undefined) }));
 jest.mock('../src/models/usuario.model', () => ({
   obtenerPorId: jest.fn(async (id) => usuarios[id] || null),
   actualizarUsuario: jest.fn(async () => {}),

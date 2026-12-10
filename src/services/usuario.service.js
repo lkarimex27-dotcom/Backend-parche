@@ -6,6 +6,7 @@ const AppError = require('../errors/AppError');
 const Auditoria = require('../models/auditoria.model');
 const Permiso = require('../models/permiso.model');
 const { contrasenaProvisional, enviarProvisional } = require('../utils/provisional');
+const { exigirDatosUnicos } = require('../utils/datosUnicos');
 
 const ROUNDS = 10;
 
@@ -46,6 +47,7 @@ const crear = async (d, idQuienCrea) => {
   const requiereCambioContrasena = !esCliente || !d.contrasena;
   const hash = await bcrypt.hash(contrasenaInicial, ROUNDS);
   const id = await withTransaction(async (c) => {
+    await exigirDatosUnicos(c, { correo: d.correo, documento: d.documento });
     const u = await Usuario.crearUsuario(c, {
       correo: d.correo,
       hash,
@@ -88,6 +90,7 @@ const actualizar = async (id, d, idQuienEdita) => {
   if (d.roles && tieneAdmin(d.roles) !== tieneAdmin(usuario.roles)) await exigirPermisoDeRoles(idQuienEdita);
 
   await withTransaction(async (c) => {
+    await exigirDatosUnicos(c, { correo: d.correo, documento: d.documento, idUsuario: id });
     await Usuario.actualizarUsuario(c, id, { correo: d.correo, estado: d.estado });
     await Usuario.actualizarPersona(c, id, d);
     if (d.roles) asegurarRoles(await Usuario.reemplazarRoles(c, id, d.roles));

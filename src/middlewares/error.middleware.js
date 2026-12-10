@@ -12,7 +12,7 @@ const errorHandler = (err, _req, res, _next) => {
     err = AppError.conflict(
       err.constraint === 'personas_documento_key'
         ? 'Ya hay una persona registrada con este número de documento.'
-        : err.constraint === 'usuarios_correo_key'
+        : ['usuarios_correo_key', 'uq_usuarios_correo_lower'].includes(err.constraint)
           ? 'Ya existe una cuenta con este correo.'
           : 'Ya existe un registro con esos datos'
     );

@@ -1,4 +1,6 @@
 // B2: quien solo puede crear/editar usuarios no puede darse (ni dar, ni quitar) el rol Administrador
+// Correo y documento libres (eso se prueba en datos-unicos.test.js)
+jest.mock('../src/utils/datosUnicos', () => ({ exigirDatosUnicos: jest.fn(async () => undefined) }));
 jest.mock('../config/db', () => ({ withTransaction: (fn) => fn({}) }));
 jest.mock('../src/models/usuario.model', () => ({
   obtenerPorId: jest.fn(),

@@ -5,6 +5,8 @@ const clientes = {
   1: { id_persona: 1, nombre: 'Cliente mostrador', documento: '000000000', id_usuario: null },
   2: { id_persona: 2, nombre: 'Ana', documento: '1234567', id_usuario: null },
 };
+// Correo y documento libres (eso se prueba en datos-unicos.test.js)
+jest.mock('../src/utils/datosUnicos', () => ({ exigirDatosUnicos: jest.fn(async () => undefined) }));
 jest.mock('../src/models/cliente.model', () => ({
   obtenerPorId: jest.fn(async (id) => clientes[id] || null),
   actualizar: jest.fn(async () => ({ id_persona: 2, id_usuario: null })),

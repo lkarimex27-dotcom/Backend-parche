@@ -58,6 +58,19 @@ const obtenerEstado = async (id) =>
 const documentoEnUso = async (documento) =>
   !!documento && (await pool.query('SELECT 1 FROM personas WHERE documento = $1 LIMIT 1', [String(documento).trim()])).rowCount > 0;
 
+// ¿El correo ya es de otra cuenta o el documento de otra persona? (sin contar a quien se está editando)
+const datosEnUso = async (c, { correo = null, documento = null, idUsuario = null, idPersona = null }) =>
+  (await exec(c).query(
+    `SELECT EXISTS (SELECT 1 FROM usuarios
+                     WHERE $1::text IS NOT NULL AND lower(correo) = lower($1)
+                       AND ($3::bigint IS NULL OR id_usuario <> $3)) AS correo,
+            EXISTS (SELECT 1 FROM personas
+                     WHERE $2::text IS NOT NULL AND documento = $2
+                       AND NOT (($3::bigint IS NOT NULL AND id_usuario IS NOT DISTINCT FROM $3)
+                             OR ($4::bigint IS NOT NULL AND id_persona = $4))) AS documento`,
+    [correo ? String(correo).trim() : null, documento ? String(documento).trim() : null, idUsuario, idPersona]
+  )).rows[0] ?? {};
+
 const crearUsuario = async (c, { correo, hash, estado, requiereCambioContrasena = false, esAdministradorPrincipal = false }) =>
   (await exec(c).query(
     `INSERT INTO usuarios (correo, contrasena, estado, requiere_cambio_contrasena, es_administrador_principal)
@@ -175,7 +188,7 @@ const eliminar = async (c, id) => {
 
 module.exports = {
   actualizarPerfil, cambiarContrasena, cambiarContrasenaInicial, obtenerHash,
-  listar, obtenerPorId, obtenerParaLogin, registrarIntentoFallido, reiniciarIntentos, obtenerEstado, documentoEnUso, crearUsuario, crearPersona,
+  listar, obtenerPorId, obtenerParaLogin, registrarIntentoFallido, reiniciarIntentos, obtenerEstado, documentoEnUso, datosEnUso, crearUsuario, crearPersona,
   actualizarUsuario, actualizarPersona, reemplazarRoles, obtenerAdministradorPrincipal,
   reasignarRegistros, eliminar,
 };
