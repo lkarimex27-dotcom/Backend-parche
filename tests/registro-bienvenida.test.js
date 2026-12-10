@@ -31,6 +31,14 @@ describe('Cliente que crea su cuenta en la web', () => {
     expect(html).not.toContain('MiClave2026');
   });
 
+  it('Ley 1581: guarda que aceptó la política de datos solo si la aceptó', async () => {
+    const Usuario = require('../src/models/usuario.model');
+    await service.registrarVerificado({ ...datos, contrasena_hash: 'h', acepta_datos: true });
+    expect(Usuario.crearUsuario.mock.calls[0][1].aceptaDatos).toBe(true);
+    await service.registrarVerificado({ ...datos, contrasena_hash: 'h' });
+    expect(Usuario.crearUsuario.mock.calls[1][1].aceptaDatos).toBe(false);
+  });
+
   it('si el correo no sale, la cuenta igual queda creada', async () => {
     enviarCorreo.mockRejectedValueOnce(new Error('Gmail no responde'));
     const aviso = jest.spyOn(console, 'error').mockImplementation(() => {});

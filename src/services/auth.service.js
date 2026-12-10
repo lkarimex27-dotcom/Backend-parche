@@ -24,7 +24,7 @@ const perfilCompleto = async (id) => {
 const crearCliente = async (d, hash) => {
   const id = await withTransaction(async (c) => {
     await exigirDatosUnicos(c, { correo: d.correo, documento: d.documento });
-    const u = await Usuario.crearUsuario(c, { correo: d.correo, hash });
+    const u = await Usuario.crearUsuario(c, { correo: d.correo, hash, aceptaDatos: d.acepta_datos === true });
     await Usuario.crearPersona(c, { id_usuario: u.id_usuario, ...d, tipo: 'CLIENTE' });
     if (!(await Usuario.reemplazarRoles(c, u.id_usuario, ['CLIENTE']))) {
       throw AppError.badRequest('El rol CLIENTE no existe. Ejecuta npm run db:seed');

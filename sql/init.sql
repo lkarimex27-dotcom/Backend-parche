@@ -751,6 +751,8 @@ SELECT ip.id_insumo_producto, ip.stock, ip.stock, 'SALDO_INICIAL', 'Stock al emp
 -- 35. BLOQUEO DE LOGIN: 5 intentos fallidos bloquean la cuenta 15 minutos
 ALTER TABLE usuarios ADD COLUMN IF NOT EXISTS intentos_fallidos INT NOT NULL DEFAULT 0;
 ALTER TABLE usuarios ADD COLUMN IF NOT EXISTS bloqueado_hasta TIMESTAMPTZ;
+-- Ley 1581: fecha en que aceptó la política de tratamiento de datos al registrarse (NULL = no la aceptó en el registro)
+ALTER TABLE usuarios ADD COLUMN IF NOT EXISTS acepta_datos_en TIMESTAMPTZ;
 
 -- 36. ROLES CON FECHAS DE CREACIÓN Y ACTUALIZACIÓN
 ALTER TABLE roles ADD COLUMN IF NOT EXISTS fecha_creacion TIMESTAMPTZ NOT NULL DEFAULT now();

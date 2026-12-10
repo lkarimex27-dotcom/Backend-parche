@@ -87,13 +87,14 @@ describe('Registro con verificación de correo', () => {
     });
     Auth.registrarVerificado.mockResolvedValue({ token: 'token' });
 
-    await expect(service.verificar({ correo: 'ANA@CORREO.COM', codigo: '123456' }))
+    await expect(service.verificar({ correo: 'ANA@CORREO.COM', codigo: '123456', acepta_datos: true }))
       .resolves.toEqual({ token: 'token' });
 
     expect(Registro.consumir).toHaveBeenCalledWith('ana@correo.com', hash('123456'));
     expect(Auth.registrarVerificado).toHaveBeenCalledWith(expect.objectContaining({
       correo: 'ana@correo.com',
       contrasena_hash: 'bcrypt-hash',
+      acepta_datos: true,
     }));
   });
 });

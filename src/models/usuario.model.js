@@ -71,12 +71,13 @@ const datosEnUso = async (c, { correo = null, documento = null, idUsuario = null
     [correo ? String(correo).trim() : null, documento ? String(documento).trim() : null, idUsuario, idPersona]
   )).rows[0] ?? {};
 
-const crearUsuario = async (c, { correo, hash, estado, requiereCambioContrasena = false, esAdministradorPrincipal = false }) =>
+// aceptaDatos: aceptó la política de tratamiento de datos (Ley 1581) al registrarse; se guarda la fecha
+const crearUsuario = async (c, { correo, hash, estado, requiereCambioContrasena = false, esAdministradorPrincipal = false, aceptaDatos = false }) =>
   (await exec(c).query(
-    `INSERT INTO usuarios (correo, contrasena, estado, requiere_cambio_contrasena, es_administrador_principal)
-     VALUES ($1, $2, COALESCE($3, 'ACTIVO'), $4, $5)
+    `INSERT INTO usuarios (correo, contrasena, estado, requiere_cambio_contrasena, es_administrador_principal, acepta_datos_en)
+     VALUES ($1, $2, COALESCE($3, 'ACTIVO'), $4, $5, CASE WHEN $6::boolean THEN CURRENT_TIMESTAMP END)
      RETURNING id_usuario`,
-    [correo, hash, estado ?? null, requiereCambioContrasena, esAdministradorPrincipal]
+    [correo, hash, estado ?? null, requiereCambioContrasena, esAdministradorPrincipal, aceptaDatos]
   )).rows[0];
 
 const crearPersona = async (c, { id_usuario, nombre, tipo_documento, documento, tipo, telefono, barrio, direccion, telefono_emergencia, correo_personal }) =>
