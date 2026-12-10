@@ -192,7 +192,7 @@ const siguientes = async (c) => {
 const filaAvanzada = (anterior, estado, { consume, salida }, t = ahora()) => {
   const fila = [...anterior];
   while (fila.length < 17) fila.push('');
-  fila[5] = t.reloj;
+  fila[6] = t.fecha; // [4]-[5] keep the creation; [6]-[7] are the last change
   fila[7] = t.reloj;
   fila[8] = estado;
   let historial = [];
