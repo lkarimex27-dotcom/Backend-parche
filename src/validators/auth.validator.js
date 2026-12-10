@@ -27,8 +27,10 @@ const solicitarRegistro = registro;
 const verificarCodigo = z.object({
   correo,
   codigo: z.string().trim().regex(/^\d{6}$/, 'El código tiene 6 dígitos'),
-  // Ley 1581: aceptó la política de tratamiento de datos (la web lo exige; la app móvil aún no lo manda)
-  acepta_datos: z.boolean().optional(),
+});
+// Ley 1581: sin aceptar la política de tratamiento de datos no se crea la cuenta (web y app móvil)
+const verificarRegistro = verificarCodigo.extend({
+  acepta_datos: z.literal(true, { error: 'Para crear la cuenta debes aceptar la política de tratamiento de datos.' }),
 });
 
 // Perfil propio (cliente o personal)
@@ -62,6 +64,7 @@ module.exports = {
   registro,
   solicitarRegistro,
   verificarCodigo,
+  verificarRegistro,
   contrasena,
   perfil,
   cambioContrasena,
