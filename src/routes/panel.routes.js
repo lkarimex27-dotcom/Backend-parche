@@ -113,7 +113,7 @@ module.exports = (cfg) => {
             [String(anterior[0] ?? '')],
           );
           const rechazo = cfg.revisar(anterior, fila, {
-            domiciliario: await Permiso.tieneRol(req.user.id, 'DOMICILIARIO'),
+            cobraEnPuerta: await Permiso.puedeCobrarEnPuerta(req.user.id),
             produccionConfirmada: produccion.rowCount > 0,
           });
           if (rechazo) throw AppError.conflict(rechazo);

@@ -69,13 +69,13 @@ const FLUJO_PAGO = ['Rechazado', 'Pendiente', 'Pendiente de verificación', 'Abo
 const EDITABLES = ['Por confirmar', 'Pendiente', 'Recibido'];
 const PRODUCTOS_BLOQUEADOS = (estado) => `El pedido ya está «${estado}»: sus productos no se pueden cambiar (solo mientras está «Recibido»).`;
 // Contraentrega a domicilio (efectivo, o la parte en efectivo de un pago mixto): el dinero lo recibe el
-// domiciliario al entregar. Solo él lo marca «Pagado», salvo que el cliente ya haya pagado en el local.
+// domiciliario al entregar. Lo marca «Pagado» él o el administrador, o «Pagó en el local» si el cliente pagó allí.
 const cobraDomiciliario = ({ tipo, metodo, mixto }) => /^domicilio$/i.test(texto(tipo)) && (texto(metodo) === 'Efectivo' || !!mixto);
-const COBRO_DOMICILIARIO = 'Este pedido se paga al recibirlo: lo marca «Pagado» el domiciliario cuando lo entrega. Si el cliente ya pagó en el local, márcalo «Pagó en el local».';
+const COBRO_DOMICILIARIO = 'Este pedido se paga al recibirlo: lo marca «Pagado» el domiciliario cuando lo entrega, o el administrador. Si el cliente ya pagó en el local, márcalo «Pagó en el local».';
 
-const revisarPedidoPanel = (anterior, nueva, { domiciliario = false, produccionConfirmada = false } = {}) => {
+const revisarPedidoPanel = (anterior, nueva, { cobraEnPuerta = false, produccionConfirmada = false } = {}) => {
   // [15] «Sí» = el cliente pagó en el local
-  if (texto(nueva[8]) === 'Pagado' && texto(anterior?.[8]) !== 'Pagado' && !domiciliario && texto(nueva[15]) !== 'Sí' &&
+  if (texto(nueva[8]) === 'Pagado' && texto(anterior?.[8]) !== 'Pagado' && !cobraEnPuerta && texto(nueva[15]) !== 'Sí' &&
       cobraDomiciliario({ tipo: nueva[3], metodo: nueva[4], mixto: texto(nueva[5]) === 'Mixto' })) return COBRO_DOMICILIARIO;
   if (texto(nueva[7]) === 'Entregado' && texto(anterior?.[7]) !== 'Entregado' &&
       (texto(nueva[8]) !== 'Pagado' || (anterior && texto(anterior[8]) !== 'Pagado'))) return PAGO_PENDIENTE_ENTREGA;

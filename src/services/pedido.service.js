@@ -336,7 +336,7 @@ const actualizar = async (id, { valor_recibido, pagado_en_local, ...d }, idUsuar
     // Contraentrega a domicilio: «Pagado» lo marca el domiciliario al entregar (o «Pagó en el local»)
     const cobroEnPuerta = d.estado_pago === 'Pagado' && p.estado_pago !== 'Pagado' && valor_recibido == null &&
       cobraDomiciliario({ tipo: p.tipo_entrega, metodo: p.metodo_pago, mixto: p.pago_mixto });
-    if (cobroEnPuerta && !pagado_en_local && !(await Permiso.tieneRol(idUsuario, 'DOMICILIARIO'))) throw AppError.conflict(COBRO_DOMICILIARIO);
+    if (cobroEnPuerta && !pagado_en_local && !(await Permiso.puedeCobrarEnPuerta(idUsuario))) throw AppError.conflict(COBRO_DOMICILIARIO);
     if (cobroEnPuerta && pagado_en_local) await Pedido.registrarEstado(c, id, 'Pagó en el local', idUsuario);
     // Los pedidos antiguos ya entregados todavía pueden regularizar su estado de pago.
     if (d.estado && d.estado !== p.estado && ['Entregado', 'Cancelado'].includes(p.estado)) {

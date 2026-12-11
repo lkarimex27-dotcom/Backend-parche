@@ -1,7 +1,7 @@
 // Productos bloqueados al confirmar, y el cobro de un domicilio en efectivo (solo el domiciliario o «Pagó en el local")
 jest.mock('../config/db', () => ({ withTransaction: jest.fn((fn) => fn({})) }));
 jest.mock('../src/models/pedido.model');
-jest.mock('../src/models/permiso.model', () => ({ tieneRol: jest.fn() }));
+jest.mock('../src/models/permiso.model', () => ({ tieneRol: jest.fn(), puedeCobrarEnPuerta: jest.fn() }));
 jest.mock('../src/services/ventaPedido.service', () => ({
   reflejarEstado: jest.fn(), asegurarVenta: jest.fn(), codigoPedido: (id) => `PED-${String(id).padStart(4, '0')}`,
 }));
@@ -37,19 +37,28 @@ describe('Los productos de un pedido solo cambian mientras está «Recibido»', 
   });
 });
 
-describe('Domicilio en efectivo: «Pagado» lo marca el domiciliario', () => {
-  it('pedido del panel: el admin no; el domiciliario o «Pagó en el local» sí', () => {
+describe('Domicilio en efectivo: «Pagado» lo marca el domiciliario o el administrador', () => {
+  it('pedido del panel: otro rol no; el domiciliario, el administrador o «Pagó en el local» sí', () => {
     const pagado = (extra = {}) => fila({ 7: 'En camino', 8: 'Pagado', ...extra });
     expect(R.revisarPedidoPanel(fila({ 7: 'En camino' }), pagado())).toMatch(/lo marca «Pagado» el domiciliario/);
-    expect(R.revisarPedidoPanel(fila({ 7: 'En camino' }), pagado(), { domiciliario: true })).toBeNull();
+    expect(R.revisarPedidoPanel(fila({ 7: 'En camino' }), pagado(), { cobraEnPuerta: true })).toBeNull();
     expect(R.revisarPedidoPanel(fila({ 7: 'En camino' }), pagado({ 15: 'Sí' }))).toBeNull();
     // Para recoger o en el local, el admin sí cobra
     expect(R.revisarPedidoPanel(fila({ 3: 'Para recoger', 7: 'En camino' }), pagado({ 3: 'Para recoger' }))).toBeNull();
   });
 
-  it('pedido de la tienda: el admin no; con «Pagó en el local» sí y queda en el historial', async () => {
+  it('pedido de la tienda: el administrador sí lo marca «Pagado» y se crea su venta', async () => {
     Pedido.obtenerPorId.mockResolvedValue({ id_pedido: 5, estado: 'En camino', estado_pago: 'Pendiente', tipo_entrega: 'domicilio', metodo_pago: 'Efectivo' });
-    Permiso.tieneRol.mockResolvedValue(false);
+    Permiso.puedeCobrarEnPuerta.mockResolvedValue(true);
+    await service.actualizar(5, { estado_pago: 'Pagado' }, 1);
+    expect(Permiso.puedeCobrarEnPuerta).toHaveBeenCalledWith(1);
+    expect(Pedido.actualizar).toHaveBeenCalledWith({}, 5, { estado_pago: 'Pagado' });
+    expect(VentaPedido.asegurarVenta).toHaveBeenCalled();
+  });
+
+  it('pedido de la tienda: otro rol no; con «Pagó en el local» sí y queda en el historial', async () => {
+    Pedido.obtenerPorId.mockResolvedValue({ id_pedido: 5, estado: 'En camino', estado_pago: 'Pendiente', tipo_entrega: 'domicilio', metodo_pago: 'Efectivo' });
+    Permiso.puedeCobrarEnPuerta.mockResolvedValue(false);
     await expect(service.actualizar(5, { estado_pago: 'Pagado' }, 1)).rejects.toThrow(/lo marca «Pagado» el domiciliario/);
     await service.actualizar(5, { estado_pago: 'Pagado', pagado_en_local: true }, 1);
     expect(Pedido.registrarEstado).toHaveBeenCalledWith({}, 5, 'Pagó en el local', 1);
